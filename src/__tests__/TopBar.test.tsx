@@ -25,10 +25,12 @@ function makeState(isAdmin: boolean) {
   return {
     token: "tok",
     profile: { name: "Ada", surname: "L", is_admin: isAdmin },
+    course: null,
     permissions: [],
+    hydrated: true,
     invalidate: vi.fn(),
     set: vi.fn(),
-  };
+  } as unknown as ReturnType<typeof useAppState>;
 }
 
 beforeEach(() => {

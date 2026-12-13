@@ -31,10 +31,10 @@ beforeEach(() => {
 });
 
 describe("LoginPage", () => {
-  it("renders username and password fields", () => {
+  it("renders labelled username and password fields", () => {
     render(<LoginPage />);
-    expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/usuario/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/contraseña/i)).toBeInTheDocument();
   });
 
   it("calls authService.login with the entered credentials", async () => {
@@ -42,9 +42,9 @@ describe("LoginPage", () => {
     mockGetProfile.mockResolvedValue({ id: 1, name: "Admin" } as never);
 
     render(<LoginPage />);
-    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: "admin" } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "admin123" } });
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    fireEvent.change(screen.getByLabelText(/usuario/i), { target: { value: "admin" } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "admin123" } });
+    fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
 
     await waitFor(() => expect(mockLogin).toHaveBeenCalledWith({ username: "admin", password: "admin123" }));
   });
@@ -53,9 +53,9 @@ describe("LoginPage", () => {
     mockLogin.mockRejectedValue({ status: 401, err: { detail: "Invalid credentials" } });
 
     render(<LoginPage />);
-    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: "admin" } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "wrong" } });
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    fireEvent.change(screen.getByLabelText(/usuario/i), { target: { value: "admin" } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
 
     await waitFor(() => expect(screen.getByText("Invalid credentials")).toBeInTheDocument());
   });
@@ -64,16 +64,16 @@ describe("LoginPage", () => {
     mockLogin.mockRejectedValue({ status: 401, err: { detail: "Email not validated" } });
 
     render(<LoginPage />);
-    fireEvent.change(screen.getByLabelText(/username or email/i), { target: { value: "admin" } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: "admin123" } });
-    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    fireEvent.change(screen.getByLabelText(/usuario/i), { target: { value: "admin" } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "admin123" } });
+    fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
 
-    await waitFor(() => expect(screen.getByText(/validate your email/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/validar tu correo/i)).toBeInTheDocument());
   });
 
   it("shows session expired notice when localStorage flag is set", () => {
     localStorage.setItem("sessionExpired", "true");
     render(<LoginPage />);
-    expect(screen.getByText(/session has expired/i)).toBeInTheDocument();
+    expect(screen.getByText(/tu sesión expiró/i)).toBeInTheDocument();
   });
 });

@@ -10,10 +10,11 @@ import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import * as authService from "@/services/authenticationService";
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
+function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
   return (
     <Box
       component="label"
+      htmlFor={htmlFor}
       sx={{
         display: "block",
         fontSize: "11px",
@@ -29,7 +30,9 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 }
 
 type InputProps = {
+  id: string;
   type?: string;
+  autoComplete?: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -38,12 +41,14 @@ type InputProps = {
   tokens: typeof lightTokens;
 };
 
-function StyledInput({ type = "text", value, onChange, placeholder, required, autoFocus, tokens: t }: InputProps) {
+function StyledInput({ id, type = "text", autoComplete, value, onChange, placeholder, required, autoFocus, tokens: t }: InputProps) {
   const [focused, setFocused] = useState(false);
   return (
     <Box
       component="input"
+      id={id}
       type={type}
+      autoComplete={autoComplete}
       value={value}
       onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -186,8 +191,10 @@ function LoginContent() {
 
         <Box component="form" onSubmit={handleLogin} sx={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <Box>
-            <FieldLabel>Usuario</FieldLabel>
+            <FieldLabel htmlFor="login-username">Usuario</FieldLabel>
             <StyledInput
+              id="login-username"
+              autoComplete="username"
               value={username}
               onChange={setUsername}
               autoFocus
@@ -197,8 +204,10 @@ function LoginContent() {
           </Box>
 
           <Box>
-            <FieldLabel>Contraseña</FieldLabel>
+            <FieldLabel htmlFor="login-password">Contraseña</FieldLabel>
             <StyledInput
+              id="login-password"
+              autoComplete="current-password"
               type="password"
               value={password}
               onChange={setPassword}

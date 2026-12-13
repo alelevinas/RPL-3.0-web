@@ -578,9 +578,10 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
             }}>
               {/* Category */}
               <Box>
-                <Box sx={labelSx}>Categoría</Box>
+                <Box component="label" htmlFor="activity-category" sx={{ ...labelSx, display: "block" }}>Categoría</Box>
                 <Box
                   component="select"
+                  id="activity-category"
                   value={form.category_id}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
                     if (e.target.value === "__create__") setNewCategoryDialog(true);
@@ -853,18 +854,19 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       </Box>
 
       {/* New category dialog */}
-      <Dialog open={newCategoryDialog} onClose={() => setNewCategoryDialog(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontSize: "16px", fontWeight: 700 }}>Nueva categoría</DialogTitle>
+      <Dialog open={newCategoryDialog} onClose={() => setNewCategoryDialog(false)} maxWidth="xs" fullWidth aria-labelledby="new-category-title">
+        <DialogTitle id="new-category-title" sx={{ fontSize: "16px", fontWeight: 700 }}>Nueva categoría</DialogTitle>
         <DialogContent>
           <Box sx={{ display: "flex", flexDirection: "column", gap: "12px", pt: "4px" }}>
             {[
-              { label: "Nombre", val: newCatName, set: setNewCatName, auto: true },
-              { label: "Descripción (opcional)", val: newCatDesc, set: setNewCatDesc, auto: false },
-            ].map(({ label, val, set, auto }) => (
-              <Box key={label}>
-                <Box sx={{ fontSize: "11px", fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.5px", mb: "4px" }}>{label}</Box>
+              { id: "new-category-name", label: "Nombre", val: newCatName, set: setNewCatName, auto: true },
+              { id: "new-category-description", label: "Descripción (opcional)", val: newCatDesc, set: setNewCatDesc, auto: false },
+            ].map(({ id, label, val, set, auto }) => (
+              <Box key={id}>
+                <Box component="label" htmlFor={id} sx={{ display: "block", fontSize: "11px", fontWeight: 700, color: "text.secondary", textTransform: "uppercase", letterSpacing: "0.5px", mb: "4px" }}>{label}</Box>
                 <Box
                   component="input"
+                  id={id}
                   autoFocus={auto}
                   value={val}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => set(e.target.value)}
