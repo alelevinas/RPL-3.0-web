@@ -33,5 +33,11 @@ export const resendEmailToken = (user: string) =>
 export const getRoles = () =>
   request({ url: `${BASE}/auth/roles`, method: "GET" });
 
-export const getUniversities = (): Promise<string[]> =>
+export interface University {
+  id: number;
+  name: string;
+  degrees: string[];
+}
+
+export const getUniversities = (): Promise<University[]> =>
   request({ url: `${BASE}/auth/universities`, method: "GET" });

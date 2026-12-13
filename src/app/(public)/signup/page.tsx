@@ -50,7 +50,7 @@ export default function SignupPage() {
     name: "", surname: "", student_id: "", email: "",
     username: "", password: "", university: "", degree: "",
   });
-  const [universities, setUniversities] = useState<{ name: string }[]>([]);
+  const [universities, setUniversities] = useState<authService.University[]>([]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
