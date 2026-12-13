@@ -14,6 +14,7 @@ import MultipleTabsEditor from "@/components/MultipleTabsEditor";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { markdownTableSx } from "@/theme/markdown";
 import type { Activity, FilesMetadata, SubmissionResult } from "@/types";
 import { hasPermission } from "@/utils/permissions";
 
@@ -459,7 +460,7 @@ export default function SolveActivityPage() {
             <Box sx={{ flex: 1, overflow: "auto", padding: "20px" }}>
               {/* Problema */}
               {activeTab === "problema" && (
-                <Box sx={{ "& p": { fontSize: "14px", lineHeight: 1.7, color: t.text }, "& h1,& h2,& h3": { color: t.text, fontWeight: 700 }, "& code": { fontFamily: "var(--font-jetbrains-mono, monospace)", fontSize: "12.5px", background: t.surface2, borderRadius: "4px", padding: "1px 5px" }, "& pre": { background: "#1E1E2E", color: "#A6ACCD", borderRadius: "8px", padding: "12px 16px", fontSize: "12.5px", overflow: "auto" }, "& pre code": { background: "none", padding: 0 }, "& li": { fontSize: "14px", color: t.text, lineHeight: 1.7 } }}>
+                <Box sx={{ ...markdownTableSx(t), "& p": { fontSize: "14px", lineHeight: 1.7, color: t.text }, "& h1,& h2,& h3": { color: t.text, fontWeight: 700 }, "& code": { fontFamily: "var(--font-jetbrains-mono, monospace)", fontSize: "12.5px", background: t.surface2, borderRadius: "4px", padding: "1px 5px" }, "& pre": { background: "#1E1E2E", color: "#A6ACCD", borderRadius: "8px", padding: "12px 16px", fontSize: "12.5px", overflow: "auto" }, "& pre code": { background: "none", padding: 0 }, "& li": { fontSize: "14px", color: t.text, lineHeight: 1.7 } }}>
                   {activity.description
                     ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{activity.description}</ReactMarkdown>
                     : <Typography sx={{ fontSize: "14px", color: t.textMuted }}>No hay descripción.</Typography>

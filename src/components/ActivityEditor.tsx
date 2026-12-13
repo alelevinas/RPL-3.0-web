@@ -13,6 +13,7 @@ import MultipleTabsEditor from "@/components/MultipleTabsEditor";
 import MonacoEditor from "@/components/MonacoEditor";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { markdownTableSx } from "@/theme/markdown";
 import {
   languageOptions, toVersionedLanguage, getFileExtension,
   getMonacoLanguage, getTestCodeForLanguage,
@@ -697,8 +698,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                       "& pre": { background: t.surface2, borderRadius: "8px", padding: "12px 16px", overflow: "auto" },
                       "& pre code": { background: "none", padding: 0 },
                       "& blockquote": { borderLeft: `3px solid ${t.border}`, pl: "12px", color: t.textMuted },
-                      "& table": { borderCollapse: "collapse", width: "100%" },
-                      "& th, & td": { border: `1px solid ${t.border}`, padding: "6px 10px" },
+                      ...markdownTableSx(t),
                     }}>
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>{form.description}</ReactMarkdown>
                     </Box>

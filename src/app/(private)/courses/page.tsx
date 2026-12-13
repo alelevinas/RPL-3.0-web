@@ -9,6 +9,7 @@ import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import * as coursesService from "@/services/coursesService";
+import { visibleCourses } from "@/utils/courses";
 import type { Course } from "@/types";
 import CustomSnackbar from "@/components/CustomSnackbar";
 
@@ -213,9 +214,9 @@ export default function CoursesPage() {
     ]).then(([all, enrolled]) => {
       const enrolledIds = new Set(enrolled.map((c: Course) => c.id));
       const merged = all.map((c: Course) => ({ ...c, enrolled: enrolledIds.has(c.id) }));
-      setCourses(merged);
+      setCourses(visibleCourses(merged, isAdmin));
     }).finally(() => setLoading(false));
-  }, [profile]);
+  }, [profile, isAdmin]);
 
   const handleEnroll = useCallback(async (courseId: number) => {
     try {
