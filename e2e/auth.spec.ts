@@ -22,7 +22,7 @@ test.describe("Authentication", () => {
     await loginViaUI(page, "student1", "password123");
 
     // Open avatar dropdown and click logout
-    await page.locator('[aria-label="account menu"], button:has(> [class*="Avatar"])').last().click();
+    await page.getByRole("button", { name: "user menu" }).click();
     await page.getByText(/cerrar sesión/i).click();
 
     await expect(page).toHaveURL(/\/login/);

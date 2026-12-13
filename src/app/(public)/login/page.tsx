@@ -108,9 +108,11 @@ function LoginContent() {
       state.set("profile", profile);
       router.push(next);
     } catch (err: unknown) {
-      const apiErr = err as { err?: { detail?: string } };
+      const apiErr = err as { status?: number; err?: { detail?: string } };
       if (apiErr?.err?.detail === "Email not validated") {
         setEmailNotValidated(true);
+      } else if (apiErr?.status === 401) {
+        setError("Usuario o contraseña incorrectos");
       } else {
         setError(apiErr?.err?.detail || "Usuario o contraseña incorrectos");
       }

@@ -2,7 +2,7 @@
  * Solver E2E tests — cover the full submission flow:
  *   1. Open an activity in the code editor
  *   2. Click "Entregar"
- *   3. Simulate the runner completing the job (no real runner needed)
+ *   3. Simulate the runner completing the job, or with E2E_REAL_RUNNER=1 wait for the real one
  *   4. Assert the SSE stream delivers the result and the UI updates
  *
  * Services required: frontend (8088), users API (8000), activities API (8001), MySQL.
@@ -22,6 +22,8 @@ import {
 
 // ─── Shared setup ─────────────────────────────────────────────────────────────
 
+const REAL_RUNNER = process.env.E2E_REAL_RUNNER === "1";
+
 let token: Token;
 let courseId: number;
 let activityId: number;
@@ -30,13 +32,15 @@ let activityId: number;
 test.beforeAll(async ({ request }) => {
   token = await apiLogin(request, "student1", "password123");
 
-  const coursesRes = await request.get(`${USERS_API}/users/me/courses`, {
+  const coursesRes = await request.get(`${USERS_API}/courses`, {
     headers: { Authorization: `${token.tokenType} ${token.accessToken}` },
   });
   expect(coursesRes.ok()).toBeTruthy();
   const courses = await coursesRes.json();
-  expect(courses.length).toBeGreaterThan(0);
-  courseId = courses[0].id;
+  // /courses lists every course; pick one this student is enrolled in.
+  const enrolled = courses.filter((c: { enrolled?: boolean }) => c.enrolled);
+  expect(enrolled.length).toBeGreaterThan(0);
+  courseId = enrolled[0].id;
 
   const activitiesRes = await request.get(
     `${ACTIVITIES_API}/courses/${courseId}/activities`,
@@ -61,7 +65,8 @@ test.describe("Solver page", () => {
 
     await expect(page.getByRole("button", { name: /entregar/i })).toBeVisible();
     // Code editor area should be present
-    await expect(page.locator("textarea, .monaco-editor").first()).toBeVisible();
+    // Monaco is downloaded from a CDN on first use, which can be slow on a cold dev server.
+    await expect(page.locator(".monaco-editor").first()).toBeVisible({ timeout: 30_000 });
   });
 
   test("submitting code triggers SSE and shows result in Resultados tab", async ({
@@ -93,43 +98,49 @@ test.describe("Solver page", () => {
       page.getByText(/en cola|ejecutando|en proceso/i).first(),
     ).toBeVisible();
 
-    // ── Simulate the runner ──────────────────────────────────────────────────
-    const runnerHeaders = {
-      Authorization: `Bearer ${RUNNER_API_KEY}`,
-      "Content-Type": "application/json",
-    };
+    // With E2E_REAL_RUNNER=1 the stack's worker and runner run the submission; otherwise the
+    // test plays the runner's part through its API.
+    if (!REAL_RUNNER) {
+      // ── Simulate the runner ──────────────────────────────────────────────────
+      const runnerHeaders = {
+        Authorization: `Bearer ${RUNNER_API_KEY}`,
+        "Content-Type": "application/json",
+      };
 
-    // 1. Mark as PROCESSING
-    const processingRes = await request.put(
-      `${ACTIVITIES_API}/submissions/${submissionId}/status`,
-      {
-        data: { status: "PROCESSING" },
-        headers: runnerHeaders,
-      },
-    );
-    expect(processingRes.ok()).toBeTruthy();
-
-    // 2. Post execution results (triggers SUCCESS status and SSE result event)
-    const execLogRes = await request.post(
-      `${ACTIVITIES_API}/submissions/${submissionId}/execLog`,
-      {
-        data: {
-          tests_execution_result_status: "OK",
-          tests_execution_stage: "test",
-          tests_execution_exit_message: "",
-          tests_execution_stderr: "",
-          tests_execution_stdout: "",
-          all_student_only_outputs_from_iotests_runs: [],
+      // 1. Mark as PROCESSING
+      const processingRes = await request.put(
+        `${ACTIVITIES_API}/submissions/${submissionId}/status`,
+        {
+          data: { status: "PROCESSING" },
+          headers: runnerHeaders,
         },
-        headers: runnerHeaders,
-      },
-    );
-    expect(execLogRes.ok()).toBeTruthy();
+      );
+      expect(processingRes.ok()).toBeTruthy();
+
+      // 2. Post execution results (triggers SUCCESS status and SSE result event)
+      const execLogRes = await request.post(
+        `${ACTIVITIES_API}/submissions/${submissionId}/execLog`,
+        {
+          data: {
+            tests_execution_result_status: "OK",
+            tests_execution_stage: "test",
+            tests_execution_exit_message: "",
+            tests_execution_stderr: "",
+            tests_execution_stdout: "",
+            all_student_only_outputs_from_iotests_runs: [],
+          },
+          headers: runnerHeaders,
+        },
+      );
+      expect(execLogRes.ok()).toBeTruthy();
+    }
 
     // ── Assert the UI updated ────────────────────────────────────────────────
     // The SSE stream should deliver the result and auto-switch to Resultados tab
-    await expect(page.getByText(/resuelto|success/i).first()).toBeVisible({
-      timeout: 15_000,
+    // The starting code may or may not pass, so with the real runner any final state will do.
+    const finalState = REAL_RUNNER ? /resuelto|success|error|fall/i : /resuelto|success/i;
+    await expect(page.getByText(finalState).first()).toBeVisible({
+      timeout: REAL_RUNNER ? 60_000 : 15_000,
     });
 
     // Resultados tab should now be active (contains test results)

@@ -26,7 +26,10 @@ export async function request<T = any>({ url, method, body, formData, headers = 
 
   const res = await fetch(url, { method, headers: reqHeaders, body: formData ?? body });
 
-  if (res.status === 401) {
+  // A 401 means the session expired only if we sent a token. Without one (logging in with a wrong
+  // password, for example) it is an ordinary error for the caller to show: redirecting here used
+  // to reload the login page and say "your session expired" instead of "wrong password".
+  if (res.status === 401 && token?.accessToken) {
     if (typeof window !== "undefined") {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.setItem("sessionExpired", "true");

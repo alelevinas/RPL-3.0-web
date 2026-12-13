@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { Page } from "@playwright/test";
 import { loginViaUI } from "./helpers/auth";
+
+/** The course sidebar starts closed (on every screen size); the top bar's menu button opens it. */
+async function openCourseSidebar(page: Page) {
+  await page.getByRole("button", { name: "toggle sidebar" }).click();
+}
 
 test.describe("Navigation", () => {
   test.beforeEach(async ({ page }) => {
@@ -21,22 +27,30 @@ test.describe("Navigation", () => {
     await page.getByRole("button", { name: /abrir/i }).first().click();
     await expect(page).toHaveURL(/\/courses\/\d+\/dashboard/);
 
-    await page.getByRole("link", { name: /actividades/i }).click();
+    await openCourseSidebar(page);
+    await page.getByRole("navigation", { name: "course navigation" }).getByRole("button", { name: /actividades/i }).click();
     await expect(page).toHaveURL(/\/courses\/\d+\/activities/);
     await expect(page.getByText(/actividades/i).first()).toBeVisible();
   });
 
   test("clicking an activity card opens the solver", async ({ page }) => {
     await page.getByRole("button", { name: /abrir/i }).first().click();
-    await page.getByRole("link", { name: /actividades/i }).click();
+    await openCourseSidebar(page);
+    await page.getByRole("navigation", { name: "course navigation" }).getByRole("button", { name: /actividades/i }).click();
     await expect(page).toHaveURL(/\/courses\/\d+\/activities/);
 
-    // Click the first activity card (any clickable card area)
-    await page.locator("[data-activityid], .activity-card, article").first().click().catch(async () => {
-      // Fallback: click the first link inside the activities grid
-      await page.locator("main a, main [role='button']").first().click();
-    });
+    await page.getByRole("main").locator("[data-activityid]").first().click();
+    await expect(page).toHaveURL(/\/courses\/\d+\/activities\/\d+/);
+  });
 
+  test("an activity card can be opened with the keyboard", async ({ page }) => {
+    await page.getByRole("button", { name: /abrir/i }).first().click();
+    await openCourseSidebar(page);
+    await page.getByRole("navigation", { name: "course navigation" }).getByRole("button", { name: /actividades/i }).click();
+
+    const card = page.getByRole("main").getByRole("link").first();
+    await card.focus();
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/courses\/\d+\/activities\/\d+/);
   });
 });

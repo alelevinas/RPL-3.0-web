@@ -57,7 +57,7 @@ describe("LoginPage", () => {
     fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "wrong" } });
     fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
 
-    await waitFor(() => expect(screen.getByText("Invalid credentials")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Usuario o contraseña incorrectos")).toBeInTheDocument());
   });
 
   it("shows email-not-validated warning when API returns that detail", async () => {

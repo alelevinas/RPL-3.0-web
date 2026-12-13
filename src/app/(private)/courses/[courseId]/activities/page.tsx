@@ -104,6 +104,25 @@ function StatusLabel({ status, t }: { status: string | null; t: typeof lightToke
   );
 }
 
+// ─── Keyboard access for clickable cards ───────────────────────────────────────
+
+/** Props that make a clickable Box reachable and usable from the keyboard and by screen readers.
+ * Only keys pressed on the card itself count, so Enter on a button inside it still does its own thing. */
+function cardActionProps(onActivate: () => void, role: "link" | "button", label: string) {
+  return {
+    role,
+    tabIndex: 0,
+    "aria-label": label,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return;
+      if (e.key === "Enter" || (role === "button" && e.key === " ")) {
+        e.preventDefault();
+        onActivate();
+      }
+    },
+  };
+}
+
 // ─── Activity card ─────────────────────────────────────────────────────────────
 
 type ActivityCardProps = {
@@ -119,10 +138,13 @@ function ActivityCard({ activity, canManage, onOpen, onEdit, t }: ActivityCardPr
   return (
     <Box
       onClick={onOpen}
+      {...cardActionProps(onOpen, "link", activity.name)}
+      data-activityid={activity.id}
       sx={{
         borderRadius: "10px",
         padding: "16px",
         border: `1px solid ${solved ? t.green + "44" : t.border}`,
+        "&:focus-visible": { outline: `2px solid ${t.blue}`, outlineOffset: "2px" },
         background: t.surface,
         cursor: "pointer",
         display: "flex",
@@ -215,10 +237,12 @@ function NewActivityCard({ onClick, t }: { onClick: () => void; t: typeof lightT
   return (
     <Box
       onClick={onClick}
+      {...cardActionProps(onClick, "button", "Nueva actividad")}
       sx={{
         borderRadius: "10px",
         padding: "16px",
         border: `2px dashed ${t.border}`,
+        "&:focus-visible": { outline: `2px solid ${t.blue}`, outlineOffset: "2px" },
         minHeight: "120px",
         display: "flex",
         alignItems: "center",

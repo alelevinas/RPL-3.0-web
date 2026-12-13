@@ -76,3 +76,7 @@ stats.json
 
 # TypeScript build info
 tsconfig.tsbuildinfo
+
+# Playwright output
+/test-results/
+/playwright-report/
