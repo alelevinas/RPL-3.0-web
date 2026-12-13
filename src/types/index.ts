@@ -55,10 +55,15 @@ export type Category = {
 export type Course = {
   id: number;
   name: string;
+  university: string;
   subject_id: string;
   description: string;
   active: boolean;
+  /** Marked for deletion: removed for good in a later maintenance (hard delete). */
+  deleted?: boolean;
   semester: string;
+  semester_start_date: string;
+  semester_end_date: string;
   img_uri: string;
   date_created: string;
   last_updated: string;
