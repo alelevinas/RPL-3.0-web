@@ -9,6 +9,7 @@ import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import * as activitiesService from "@/services/activitiesService";
+import { trackEvent } from "@/lib/analytics";
 import * as submissionsService from "@/services/submissionsService";
 import MultipleTabsEditor from "@/components/MultipleTabsEditor";
 import CustomSnackbar from "@/components/CustomSnackbar";
@@ -284,20 +285,24 @@ export default function SolveActivityPage() {
       (s) => setLiveStatus(s as SubmissionStatus),
       async (result) => {
         sseRef.current = null;
+        if (result.ai_hint && activity) {
+          trackEvent("hint_shown", { language: activity.language, submission_status: result.submission_status });
+        }
         setLiveStatus(result.submission_status as SubmissionStatus);
         setSelectedSub(result);
         setActiveTab("resultados");
         const subs = await submissionsService.getAll(courseId, activityId);
         setSubmissions(subs);
       },
-      () => {
+      (reason) => {
         sseRef.current = null;
+        if (activity) trackEvent("result_timeout", { language: activity.language, reason });
         setLiveStatus(null);
         setWarning("La entrega está tardando más de lo esperado. Revisá más tarde.");
       },
     );
     sseRef.current = controller;
-  }, [courseId, activityId]);
+  }, [courseId, activityId, activity]);
 
   const handleSubmit = async () => {
     setSubmitting(true);
@@ -305,6 +310,9 @@ export default function SolveActivityPage() {
     setLiveStatus("ENQUEUED");
     try {
       const result = await submissionsService.submit(courseId, activityId, files);
+      if (activity) {
+        trackEvent("submission_sent", { language: activity.language, test_type: activity.is_io_tested ? "io" : "unit" });
+      }
       const subs = await submissionsService.getAll(courseId, activityId);
       setSubmissions(subs);
       startWatchingSubmission(result.id);

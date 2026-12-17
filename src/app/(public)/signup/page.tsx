@@ -5,6 +5,7 @@ import { Box, Typography } from "@mui/material";
 import NextLink from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { trackEvent } from "@/lib/analytics";
 import * as authService from "@/services/authenticationService";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -70,6 +71,7 @@ export default function SignupPage() {
     setLoading(true);
     try {
       await authService.signup(form);
+      trackEvent("sign_up", { method: "password" });
       setSuccess(true);
       setTimeout(() => router.push("/login"), 3000);
     } catch (err: unknown) {

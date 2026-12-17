@@ -78,3 +78,31 @@ describe("reprocessAll", () => {
     expect(result).toEqual(fakeList);
   });
 });
+
+describe("watchStatus", () => {
+  const streamOf = (text: string) =>
+    new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(text));
+        controller.close();
+      },
+    }));
+
+  it("reports a server timeout as reason 'timeout'", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      streamOf('event: timeout\ndata: {"detail": "Timed out waiting for result"}\n\n'),
+    ));
+    const onError = vi.fn();
+    submissionsService.watchStatus(1, 2, vi.fn(), vi.fn(), onError);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith("timeout"));
+    vi.unstubAllGlobals();
+  });
+
+  it("reports a failed stream request as reason 'error'", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 503 })));
+    const onError = vi.fn();
+    submissionsService.watchStatus(1, 2, vi.fn(), vi.fn(), onError);
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith("error"));
+    vi.unstubAllGlobals();
+  });
+});
