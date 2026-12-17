@@ -29,7 +29,7 @@ export function watchStatus(
   submissionId: number,
   onStatus: (status: string) => void,
   onResult: (result: SubmissionResult) => void,
-  onError: () => void,
+  onError: (reason: "timeout" | "error") => void,
 ): AbortController {
   const controller = new AbortController();
   const stored = typeof window !== "undefined" ? localStorage.getItem("rpl_token") : null;
@@ -45,7 +45,7 @@ export function watchStatus(
         signal: controller.signal,
       });
 
-      if (!res.ok || !res.body) { onError(); return; }
+      if (!res.ok || !res.body) { onError("error"); return; }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -71,14 +71,14 @@ export function watchStatus(
               const parsed = JSON.parse(data);
               if (eventType === "status") onStatus(parsed.status);
               else if (eventType === "result") onResult(parsed as SubmissionResult);
-              else if (eventType === "timeout" || eventType === "error") onError();
+              else if (eventType === "timeout" || eventType === "error") onError(eventType);
             } catch { /* malformed SSE data */ }
           }
           boundary = buffer.indexOf("\n\n");
         }
       }
     } catch (err: unknown) {
-      if (err instanceof Error && err.name !== "AbortError") onError();
+      if (err instanceof Error && err.name !== "AbortError") onError("error");
     }
   })();
 

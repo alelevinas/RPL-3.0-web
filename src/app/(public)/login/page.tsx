@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
+import { trackEvent } from "@/lib/analytics";
 import * as authService from "@/services/authenticationService";
 
 function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
@@ -106,6 +107,7 @@ function LoginContent() {
       state.set("token", { tokenType: response.token_type, accessToken: response.access_token });
       const profile = await authService.getProfile();
       state.set("profile", profile);
+      trackEvent("login", { method: "password" });
       router.push(next);
     } catch (err: unknown) {
       const apiErr = err as { status?: number; err?: { detail?: string } };
