@@ -1,5 +1,20 @@
+// In production the browser calls the APIs on the site's own origin, under /users_api and
+// /activities_api, as with the old app's nginx. The Next server forwards those requests to the API
+// services inside the cluster. Read at build time; the defaults are the Kubernetes service names.
+const USERS_API_INTERNAL_URL = process.env.USERS_API_INTERNAL_URL || "http://rpl-users-api";
+const ACTIVITIES_API_INTERNAL_URL = process.env.ACTIVITIES_API_INTERNAL_URL || "http://rpl-activities-api";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Off so nothing can hold back the submission status stream (SSE): compressing text/event-stream
+  // can delay events until the stream ends.
+  compress: false,
+  async rewrites() {
+    return [
+      { source: "/users_api/:path*", destination: `${USERS_API_INTERNAL_URL}/api/v3/:path*` },
+      { source: "/activities_api/:path*", destination: `${ACTIVITIES_API_INTERNAL_URL}/api/v3/:path*` },
+    ];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com" },
