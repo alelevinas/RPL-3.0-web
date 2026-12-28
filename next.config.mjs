@@ -15,6 +15,13 @@ const nextConfig = {
       { source: "/activities_api/:path*", destination: `${ACTIVITIES_API_INTERNAL_URL}/api/v3/:path*` },
     ];
   },
+  // The addresses in the emails the API sends, which are the old app's. The token in the query is kept.
+  async redirects() {
+    return [
+      { source: "/user/validateEmail", destination: "/user/validate-email", permanent: false },
+      { source: "/user/changePassword", destination: "/user/change-password", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com" },

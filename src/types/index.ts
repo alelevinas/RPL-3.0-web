@@ -68,6 +68,8 @@ export type Course = {
   date_created: string;
   last_updated: string;
   enrolled?: boolean;
+  /** A teacher accepted the enrollment. Until then the course cannot be opened. */
+  accepted?: boolean;
 };
 
 export type IOTestRunResult = {

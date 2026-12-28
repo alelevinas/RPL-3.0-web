@@ -7,3 +7,8 @@ export function visibleCourses<C extends Course & { enrolled?: boolean }>(course
     .filter((c) => c.active || c.enrolled || isAdmin)
     .sort((a, b) => Number(b.active) - Number(a.active));
 }
+
+// Enrolling only sends a request: the course opens once a teacher accepts it. The API enforces this too.
+export function canOpenCourse(course: Pick<Course, "enrolled" | "accepted">, isAdmin: boolean): boolean {
+  return isAdmin || (!!course.enrolled && !!course.accepted);
+}
