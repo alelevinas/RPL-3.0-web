@@ -9,6 +9,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
+import { activityProgress } from "@/utils/submissionStatus";
 import * as activitiesService from "@/services/activitiesService";
 import type { Activity, Category } from "@/types";
 import { hasPermission } from "@/utils/permissions";
@@ -86,20 +87,13 @@ function DifficultyDots({ points, t }: { points: number; t: typeof lightTokens }
 // ─── Status row ───────────────────────────────────────────────────────────────
 
 function StatusLabel({ status, t }: { status: string | null; t: typeof lightTokens }) {
-  let dotColor = t.textSoft;
-  let label = "Sin comenzar";
-  let textColor = t.textSoft;
-
-  if (status === "SUCCESS") {
-    dotColor = t.green; label = "Resuelto"; textColor = t.green;
-  } else if (status === "FAILURE" || status === "ERROR") {
-    dotColor = t.amber; label = "Intentado"; textColor = t.amber;
-  }
+  const label = activityProgress(status);
+  const color = { "Sin comenzar": t.textSoft, Intentado: t.amber, Resuelto: t.green }[label];
 
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: "6px" }}>
-      <Box sx={{ width: 7, height: 7, borderRadius: "50%", background: dotColor, flexShrink: 0 }} />
-      <Typography sx={{ fontSize: "12px", fontWeight: 500, color: textColor }}>{label}</Typography>
+      <Box sx={{ width: 7, height: 7, borderRadius: "50%", background: color, flexShrink: 0 }} />
+      <Typography sx={{ fontSize: "12px", fontWeight: 500, color }}>{label}</Typography>
     </Box>
   );
 }

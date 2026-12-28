@@ -8,13 +8,7 @@ import * as submissionsService from "@/services/submissionsService";
 import type { SubmissionResult } from "@/types";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
-
-const STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
-  SUCCESS:   { bg: "greenBg", color: "green",   label: "Exitoso" },
-  FAILED:    { bg: "redBg",   color: "red",     label: "Fallido" },
-  ERROR:     { bg: "redBg",   color: "red",     label: "Error" },
-  TIMEOUT:   { bg: "amberBg", color: "amber",   label: "Timeout" },
-};
+import { submissionStatus } from "@/utils/submissionStatus";
 
 export default function DefinitivesPage() {
   const params = useParams();
@@ -86,15 +80,15 @@ export default function DefinitivesPage() {
                 </Box>
               </Box>
             ) : submissions.map((sub) => {
-              const style = STATUS_STYLE[sub.submission_status] ?? { bg: "surface2", color: "textMuted", label: sub.submission_status };
+              const style = submissionStatus(sub.submission_status);
               return (
                 <Box component="tr" key={sub.id} sx={{ "&:last-child td": { borderBottom: "none" } }}>
                   <Box component="td" sx={{ ...cellSx, fontWeight: 500 }}>{sub.submission_rplfile_name}</Box>
                   <Box component="td" sx={cellSx}>
                     <Box sx={{
                       display: "inline-block", fontSize: "12px", fontWeight: 700,
-                      background: t[style.bg as keyof typeof t] as string,
-                      color: t[style.color as keyof typeof t] as string,
+                      background: t[style.bg],
+                      color: t[style.color],
                       borderRadius: "5px", padding: "2px 8px",
                     }}>
                       {style.label}

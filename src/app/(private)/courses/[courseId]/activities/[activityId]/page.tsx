@@ -22,6 +22,7 @@ import { markdownTableSx } from "@/theme/markdown";
 import type { Activity, FilesMetadata, SubmissionResult } from "@/types";
 import { hasPermission } from "@/utils/permissions";
 import { filesFromSubmission } from "@/utils/submissions";
+import { submissionStatus } from "@/utils/submissionStatus";
 
 // ─── Language badge (reuse pattern from activities page) ──────────────────────
 
@@ -69,28 +70,16 @@ function WaitingForResult({ sending, status, t }: { sending: boolean; status: st
 
 type SubmissionStatus = string | null;
 
-const STATUS_DISPLAY: Record<string, { label: string; bg: string; color: string; pulse?: boolean }> = {
-  SUCCESS:    { label: "Resuelto",      bg: "greenBg", color: "green" },
-  FAILURE:    { label: "Fallado",       bg: "redBg",   color: "red" },
-  ERROR:      { label: "Error",         bg: "redBg",   color: "red" },
-  TIME_OUT:   { label: "Tiempo agotado", bg: "amberBg", color: "amber" },
-  ENQUEUED:   { label: "En cola…",      bg: "blueBg",  color: "blue", pulse: true },
-  PENDING:    { label: "En proceso…",   bg: "blueBg",  color: "blue", pulse: true },
-  PROCESSING: { label: "Ejecutando…",   bg: "blueBg",  color: "blue", pulse: true },
-};
-
 function StatusChip({ status, t, size = "sm" }: { status: SubmissionStatus; t: typeof lightTokens; size?: "sm" | "lg" }) {
-  const cfg = status ? STATUS_DISPLAY[status] : null;
-  const bg    = cfg ? t[cfg.bg as keyof typeof t] as string   : t.surface2;
-  const color = cfg ? t[cfg.color as keyof typeof t] as string : t.textMuted;
-  const label = cfg?.label ?? "Sin entregar";
-  const pulse = !!cfg?.pulse;
+  const { label, waiting, ...tokens } = submissionStatus(status);
+  const bg    = t[tokens.bg];
+  const color = t[tokens.color];
   const pad   = size === "lg" ? "5px 14px" : "3px 11px";
   const fs    = size === "lg" ? "13px" : "12px";
 
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: "6px", background: bg, color, borderRadius: "20px", padding: pad, fontSize: fs, fontWeight: 600 }}>
-      {pulse && (
+      {waiting && (
         <Box sx={{
           width: 7, height: 7, borderRadius: "50%", background: color, flexShrink: 0,
           "@keyframes rpl-pulse": { "0%,100%": { transform: "scale(1)", opacity: 1 }, "50%": { transform: "scale(0.85)", opacity: 0.4 } },
@@ -217,18 +206,8 @@ function RightTabBar({ active, onChange, submissionCount, historialCount, t }: {
 
 // ─── Historial row ────────────────────────────────────────────────────────────
 
-const STATUS_ICON: Record<string, { icon: string; color: string; bg: string }> = {
-  SUCCESS:    { icon: "✓", color: "#fff", bg: "#16A34A" },
-  FAILURE:    { icon: "✗", color: "#fff", bg: "#DC2626" },
-  ERROR:      { icon: "!", color: "#fff", bg: "#DC2626" },
-  TIME_OUT:   { icon: "⏱", color: "#fff", bg: "#D97706" },
-  ENQUEUED:   { icon: "…", color: "#fff", bg: "#005BAA" },
-  PENDING:    { icon: "…", color: "#fff", bg: "#005BAA" },
-  PROCESSING: { icon: "…", color: "#fff", bg: "#005BAA" },
-};
-
 function HistorialRow({ sub, onSelect, t }: { sub: SubmissionResult; onSelect: () => void; t: typeof lightTokens }) {
-  const cfg = STATUS_ICON[sub.submission_status] ?? { icon: "?", color: "#fff", bg: t.textSoft };
+  const { label, icon, color } = submissionStatus(sub.submission_status);
   const date = new Date(sub.submission_date);
   const testCount = (sub.io_tests_run_results?.length ?? 0) + (sub.unit_tests_run_results?.length ?? 0);
   return (
@@ -240,11 +219,11 @@ function HistorialRow({ sub, onSelect, t }: { sub: SubmissionResult; onSelect: (
         transition: "border-color 0.12s", "&:hover": { borderColor: t.blue },
       }}
     >
-      <Box sx={{ width: 28, height: 28, borderRadius: "50%", background: cfg.bg, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-        <Typography sx={{ color: cfg.color, fontSize: "12px", fontWeight: 700 }}>{cfg.icon}</Typography>
+      <Box sx={{ width: 28, height: 28, borderRadius: "50%", background: t[color], display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <Typography sx={{ color: "#fff", fontSize: "12px", fontWeight: 700 }}>{icon}</Typography>
       </Box>
       <Box sx={{ flex: 1 }}>
-        <Typography sx={{ fontSize: "13px", fontWeight: 600, color: t.text }}>{STATUS_DISPLAY[sub.submission_status]?.label ?? sub.submission_status}</Typography>
+        <Typography sx={{ fontSize: "13px", fontWeight: 600, color: t.text }}>{label}</Typography>
         {testCount > 0 && (
           <Typography sx={{ fontSize: "11px", color: t.textMuted }}>{testCount} tests</Typography>
         )}
