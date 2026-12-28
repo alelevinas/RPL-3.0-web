@@ -14,9 +14,10 @@ type Props = {
   readOnly?: boolean;
   onChange?: (files: Record<string, string>) => void;
   filesMetadata?: Record<string, { display: FileDisplayMode }>;
+  height?: string;
 };
 
-export default function MultipleTabsEditor({ files, language, readOnly = false, onChange, filesMetadata }: Props) {
+export default function MultipleTabsEditor({ files, language, readOnly = false, onChange, filesMetadata, height = "500px" }: Props) {
   const fileNames = Object.keys(files);
   const [activeTab, setActiveTab] = useState(0);
   const [newFileName, setNewFileName] = useState("");
@@ -107,7 +108,7 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
           language={monacoLang}
           readOnly={isFileReadOnly(currentFile)}
           onChange={handleContentChange}
-          height="500px"
+          height={height}
         />
       )}
     </Box>

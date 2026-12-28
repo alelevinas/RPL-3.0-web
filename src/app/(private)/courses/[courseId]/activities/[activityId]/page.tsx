@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { Box, Typography, CircularProgress } from "@mui/material";
+import {
+  Box, Typography, CircularProgress, Button, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions,
+} from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { useParams, useRouter } from "next/navigation";
@@ -12,12 +14,14 @@ import * as activitiesService from "@/services/activitiesService";
 import { trackEvent } from "@/lib/analytics";
 import * as submissionsService from "@/services/submissionsService";
 import MultipleTabsEditor from "@/components/MultipleTabsEditor";
+import SubmittedCode from "@/components/SubmittedCode";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { markdownTableSx } from "@/theme/markdown";
 import type { Activity, FilesMetadata, SubmissionResult } from "@/types";
 import { hasPermission } from "@/utils/permissions";
+import { filesFromSubmission } from "@/utils/submissions";
 
 // ─── Language badge (reuse pattern from activities page) ──────────────────────
 
@@ -277,6 +281,9 @@ export default function SolveActivityPage() {
   const [activeTab, setActiveTab] = useState<RightTab>("problema");
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
+  // The editor's files when last opened, loaded or sent: anything else is work that would be lost.
+  const savedFiles = useRef<Record<string, string>>({});
+  const [filesToLoad, setFilesToLoad] = useState<Record<string, string> | null>(null);
   const sseRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -295,6 +302,7 @@ export default function SolveActivityPage() {
     }).then((raw) => {
       const { files, filesMetadata } = activitiesService.parseStartingFiles(raw);
       setFiles(files);
+      savedFiles.current = files;
       setFilesMetadata(filesMetadata);
     }).finally(() => setLoading(false));
   }, [courseId, activityId]);
@@ -336,6 +344,7 @@ export default function SolveActivityPage() {
     setActiveTab("resultados");
     try {
       const result = await submissionsService.submit(courseId, activityId, files);
+      savedFiles.current = files;
       if (activity) {
         trackEvent("submission_sent", { language: activity.language, test_type: activity.is_io_tested ? "io" : "unit" });
       }
@@ -361,6 +370,22 @@ export default function SolveActivityPage() {
     } catch {
       setError("Error al cargar el detalle de la entrega");
     }
+  };
+
+  const loadFiles = (next: Record<string, string>) => {
+    setFiles(next);
+    savedFiles.current = next;
+    setFilesToLoad(null);
+  };
+
+  const handleLoadSubmission = (submitted: Record<string, string>) => {
+    const next = filesFromSubmission(submitted, files, filesMetadata);
+    const names = Object.keys(files);
+    const unsaved =
+      names.length !== Object.keys(savedFiles.current).length ||
+      names.some((name) => files[name] !== savedFiles.current[name]);
+    if (unsaved) setFilesToLoad(next);
+    else loadFiles(next);
   };
 
   const isProcessing = sseRef.current !== null || submitting;
@@ -527,6 +552,8 @@ export default function SolveActivityPage() {
                         <StatusChip status={selectedSub.submission_status} t={t} size="sm" />
                       </Box>
 
+                      <SubmittedCode key={selectedSub.id} courseId={courseId} submission={selectedSub} onLoad={handleLoadSubmission} />
+
                       {/* stdout / stderr */}
                       {selectedSub.stdout && (
                         <Box sx={{ mb: "12px" }}>
@@ -591,6 +618,19 @@ export default function SolveActivityPage() {
           </Box>
         </Box>
       </Box>
+
+      <Dialog open={!!filesToLoad} onClose={() => setFilesToLoad(null)} aria-labelledby="load-code-title" maxWidth="xs" fullWidth>
+        <DialogTitle id="load-code-title">¿Reemplazar tu código?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Tenés cambios en el editor que no entregaste. Si cargás esta entrega, se pierden.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setFilesToLoad(null)}>Cancelar</Button>
+          <Button onClick={() => filesToLoad && loadFiles(filesToLoad)}>Reemplazar</Button>
+        </DialogActions>
+      </Dialog>
 
       <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
       <CustomSnackbar open={!!warning} message={warning} severity="warning" onClose={() => setWarning("")} />
