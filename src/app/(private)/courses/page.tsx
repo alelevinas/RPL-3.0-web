@@ -3,20 +3,19 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Box, Typography, CircularProgress } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import CheckIcon from "@mui/icons-material/Check";
 import { useRouter } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import * as coursesService from "@/services/coursesService";
-import { visibleCourses } from "@/utils/courses";
+import { canOpenCourse, visibleCourses } from "@/utils/courses";
 import type { Course } from "@/types";
 import CustomSnackbar from "@/components/CustomSnackbar";
 
 // ─── Course Card ───────────────────────────────────────────────────────────────
 
 type CourseCardProps = {
-  course: Course & { enrolled?: boolean };
+  course: Course;
   isAdmin: boolean;
   onOpen: () => void;
   onEnroll: () => Promise<void>;
@@ -25,15 +24,12 @@ type CourseCardProps = {
 
 function CourseCard({ course, isAdmin, onOpen, onEnroll, t }: CourseCardProps) {
   const [enrolling, setEnrolling] = useState(false);
-  const [justEnrolled, setJustEnrolled] = useState(false);
-  const isInteractive = course.enrolled || isAdmin;
+  const canOpen = canOpenCourse(course, isAdmin);
 
   const handleEnroll = async () => {
     setEnrolling(true);
     await onEnroll();
     setEnrolling(false);
-    setJustEnrolled(true);
-    setTimeout(() => setJustEnrolled(false), 1200);
   };
 
   return (
@@ -47,15 +43,15 @@ function CourseCard({ course, isAdmin, onOpen, onEnroll, t }: CourseCardProps) {
         display: "flex",
         flexDirection: "column",
         transition: "border-color 0.13s, box-shadow 0.13s",
-        cursor: isInteractive ? "pointer" : "default",
-        ...(isInteractive && {
+        cursor: canOpen ? "pointer" : "default",
+        ...(canOpen && {
           "&:hover": {
             borderColor: t.blue,
             boxShadow: `0 0 0 3px ${t.blueBg}`,
           },
         }),
       }}
-      onClick={isInteractive ? onOpen : undefined}
+      onClick={canOpen ? onOpen : undefined}
     >
       {/* Status badge */}
       <Box
@@ -131,7 +127,7 @@ function CourseCard({ course, isAdmin, onOpen, onEnroll, t }: CourseCardProps) {
           {course.semester}
         </Typography>
 
-        {course.enrolled || isAdmin ? (
+        {canOpen ? (
           <Box
             component="button"
             onClick={(e) => { e.stopPropagation(); onOpen(); }}
@@ -149,23 +145,19 @@ function CourseCard({ course, isAdmin, onOpen, onEnroll, t }: CourseCardProps) {
           >
             Abrir
           </Box>
-        ) : justEnrolled ? (
-          <Box
+        ) : course.enrolled ? (
+          <Typography
             sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: "5px",
-              background: t.greenBg,
-              color: t.green,
+              background: t.surface2,
+              color: t.textMuted,
               borderRadius: "7px",
               padding: "6px 14px",
               fontSize: "13px",
-              fontWeight: 700,
+              fontWeight: 600,
             }}
           >
-            <CheckIcon sx={{ fontSize: 14 }} />
-            Inscripto
-          </Box>
+            Esperando aprobación
+          </Typography>
         ) : (
           <Box
             component="button"
@@ -196,7 +188,7 @@ function CourseCard({ course, isAdmin, onOpen, onEnroll, t }: CourseCardProps) {
 // ─── Page ──────────────────────────────────────────────────────────────────────
 
 export default function CoursesPage() {
-  const [courses, setCourses] = useState<(Course & { enrolled?: boolean })[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const state = useAppState();
@@ -221,7 +213,7 @@ export default function CoursesPage() {
   const handleEnroll = useCallback(async (courseId: number) => {
     try {
       await coursesService.enroll(courseId);
-      setCourses((prev) => prev.map((c) => c.id === courseId ? { ...c, enrolled: true } : c));
+      setCourses((prev) => prev.map((c) => c.id === courseId ? { ...c, enrolled: true, accepted: false } : c));
     } catch {
       setError("Error al inscribirse en el curso");
     }
