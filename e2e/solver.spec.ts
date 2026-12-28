@@ -155,6 +155,9 @@ test.describe("Solver page", () => {
     // Click submit without simulating the runner — button should go disabled
     await page.getByRole("button", { name: /entregar/i }).click();
 
+    // The student is told it was sent, without opening another tab
+    await expect(page.getByRole("status")).toContainText(/entrega enviada|ejecutando las pruebas/i);
+
     // While the SSE stream is open (no runner → keeps ENQUEUED), button is disabled
     await expect(page.getByRole("button", { name: /entregar/i })).toBeDisabled({
       timeout: 5_000,
