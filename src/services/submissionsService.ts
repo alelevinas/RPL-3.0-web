@@ -1,4 +1,6 @@
 import { request } from "@/lib/request";
+import { parseStartingFiles } from "@/services/activitiesService";
+import { newestFirst } from "@/utils/submissions";
 import type { SubmissionResult } from "@/types";
 
 const BASE = process.env.NEXT_PUBLIC_ACTIVITIES_API_BASE_URL || "http://localhost:8001/api/v3";
@@ -15,8 +17,15 @@ export const submit = (courseId: number, activityId: number, files: Record<strin
   });
 };
 
+/** The student's submissions, newest first. */
 export const getAll = (courseId: number, activityId: number): Promise<SubmissionResult[]> =>
-  request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/submissions`, method: "GET" });
+  request<SubmissionResult[]>({ url: `${BASE}/courses/${courseId}/activities/${activityId}/submissions`, method: "GET" })
+    .then(newestFirst);
+
+/** The files sent in a submission, by name. */
+export const getSubmittedCode = (courseId: number, rplFileId: number): Promise<Record<string, string>> =>
+  request({ url: `${BASE}/courses/${courseId}/extractedRPLFileForStudent/${rplFileId}`, method: "GET" })
+    .then((raw) => parseStartingFiles(raw).files);
 
 export const get = (courseId: number, activityId: number, submissionId: number): Promise<SubmissionResult> =>
   request({ url: `${BASE}/courses/${courseId}/submissions/${submissionId}/result`, method: "GET" });

@@ -147,6 +147,19 @@ test.describe("Solver page", () => {
     await expect(page.getByText(/resultados/i).first()).toBeVisible();
   });
 
+  test("a past submission shows its code and can be loaded into the editor", async ({ page }) => {
+    await injectToken(page, token);
+    await page.goto(`/courses/${courseId}/activities/${activityId}`);
+    await expect(page.locator(".monaco-editor").first()).toBeVisible({ timeout: 30_000 });
+
+    // The test above sent one, so there is at least one. The latest opens by itself.
+    await page.getByRole("button", { name: /^resultados/i }).click();
+    await page.getByRole("button", { name: "Código entregado" }).click();
+    await expect(page.locator(".monaco-editor")).toHaveCount(2);
+    await page.getByRole("button", { name: "Cargar en el editor" }).click();
+    await expect(page.locator(".view-lines").first()).not.toBeEmpty();
+  });
+
   test("submitting while already processing is disabled", async ({ page }) => {
     await injectToken(page, token);
     await page.goto(`/courses/${courseId}/activities/${activityId}`);
