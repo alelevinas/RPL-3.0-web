@@ -39,6 +39,28 @@ function LangBadge({ lang }: { lang: string }) {
   );
 }
 
+// ─── Waiting for the result ────────────────────────────────────────────────────
+
+function waitingText(sending: boolean, status: string | null): { title: string; detail: string } {
+  if (sending) return { title: "Enviando tu entrega…", detail: "Un momento." };
+  if (status === "PROCESSING") return { title: "Ejecutando las pruebas…", detail: "Esto puede tardar unos segundos." };
+  return { title: "Entrega enviada", detail: "Está en cola, esperando su turno para ejecutarse." };
+}
+
+function WaitingForResult({ sending, status, t }: { sending: boolean; status: string | null; t: typeof lightTokens }) {
+  const { title, detail } = waitingText(sending, status);
+  return (
+    <Box
+      role="status"
+      sx={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: "6px", background: t.blueBg, borderRadius: "10px", padding: "36px 20px", mb: "16px" }}
+    >
+      <CircularProgress size={36} aria-hidden sx={{ color: t.blue, mb: "10px" }} />
+      <Typography sx={{ fontSize: "16px", fontWeight: 700, color: t.text }}>{title}</Typography>
+      <Typography sx={{ fontSize: "14px", color: t.textMuted }}>{detail}</Typography>
+    </Box>
+  );
+}
+
 // ─── Status chip ──────────────────────────────────────────────────────────────
 
 type SubmissionStatus = string | null;
@@ -308,6 +330,10 @@ export default function SolveActivityPage() {
     setSubmitting(true);
     setError("");
     setLiveStatus("ENQUEUED");
+    // Show the wait where the result will appear, without the previous result under it.
+    const previous = { tab: activeTab, sub: selectedSub };
+    setSelectedSub(null);
+    setActiveTab("resultados");
     try {
       const result = await submissionsService.submit(courseId, activityId, files);
       if (activity) {
@@ -320,6 +346,8 @@ export default function SolveActivityPage() {
       const e = err as { err?: { detail?: string } };
       setError(e?.err?.detail || "Error al enviar la solución");
       setLiveStatus(null);
+      setSelectedSub(previous.sub);
+      setActiveTab(previous.tab);
     } finally {
       setSubmitting(false);
     }
@@ -480,15 +508,14 @@ export default function SolveActivityPage() {
               {activeTab === "resultados" && (
                 <Box>
                   {!selectedSub && !isProcessing && (
-                    <Typography sx={{ fontSize: "14px", color: t.textMuted }}>Todavía no enviaste ninguna solución.</Typography>
+                    <Typography sx={{ fontSize: "14px", color: t.textMuted }}>
+                      {submissions.length === 0
+                        ? "Todavía no enviaste ninguna solución."
+                        : "El resultado todavía no está listo. Vas a poder verlo en el Historial."}
+                    </Typography>
                   )}
                   {isProcessing && (
-                    <Box sx={{ display: "flex", alignItems: "center", gap: "12px", mb: "16px" }}>
-                      <CircularProgress size={20} sx={{ color: t.blue }} />
-                      <Typography sx={{ fontSize: "14px", color: t.textMuted }}>
-                        {liveStatus === "ENQUEUED" ? "En cola…" : "Ejecutando…"}
-                      </Typography>
-                    </Box>
+                    <WaitingForResult sending={submitting} status={liveStatus} t={t} />
                   )}
                   {selectedSub && (
                     <Box>
