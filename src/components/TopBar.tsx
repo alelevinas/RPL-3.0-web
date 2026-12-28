@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import * as submissionsService from "@/services/submissionsService";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import FeedbackButton from "@/components/FeedbackButton";
 
 type Props = {
   onMenuClick?: () => void;
@@ -123,6 +124,8 @@ export default function TopBar({ onMenuClick, showMenu = false }: Props) {
         </Box>
 
         <Box sx={{ flex: 1 }} />
+
+        {isLoggedIn && <FeedbackButton />}
 
         {/* Admin reprocess button */}
         {isAdmin && (
