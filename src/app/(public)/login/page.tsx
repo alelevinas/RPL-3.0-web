@@ -9,6 +9,7 @@ import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { trackEvent } from "@/lib/analytics";
+import FeedbackLink from "@/components/FeedbackLink";
 import * as authService from "@/services/authenticationService";
 
 function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
@@ -262,6 +263,10 @@ function LoginContent() {
           </Box>
         </Box>
       </Box>
+
+      <FeedbackLink sx={{ fontSize: "13px", color: t.textMuted, textAlign: "center", mb: "12px" }}>
+        ¿Problemas para entrar? Escribinos
+      </FeedbackLink>
 
       {/* Page footer */}
       <Typography sx={{ fontSize: "12px", color: t.textSoft, textAlign: "center" }}>

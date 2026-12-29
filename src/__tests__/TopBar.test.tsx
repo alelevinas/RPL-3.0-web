@@ -5,6 +5,7 @@ import * as submissionsService from "@/services/submissionsService";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/courses",
 }));
 
 vi.mock("next/image", () => ({
