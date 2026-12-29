@@ -55,11 +55,8 @@ export const getCategories = (courseId: number): Promise<Category[]> =>
 export const createCategory = (courseId: number, data: { name: string; description?: string }): Promise<Category> =>
   request({ url: `${BASE}/courses/${courseId}/activityCategories`, body: JSON.stringify(data), method: "POST" });
 
-export const editCategory = (courseId: number, categoryId: number, data: { name: string; description?: string; active?: boolean }) =>
-  request({ url: `${BASE}/courses/${courseId}/activityCategories/${categoryId}`, body: JSON.stringify(data), method: "PUT" });
-
-export const deleteCategory = (courseId: number, categoryId: number) =>
-  request({ url: `${BASE}/courses/${courseId}/activityCategories/${categoryId}`, method: "DELETE" });
+export const editCategory = (courseId: number, categoryId: number, data: { name: string; description?: string; active?: boolean }): Promise<Category> =>
+  request({ url: `${BASE}/courses/${courseId}/activityCategories/${categoryId}`, body: JSON.stringify(data), method: "PATCH" });
 
 export const getStartingFiles = (courseId: number, rplFileId: number): Promise<Record<string, string>> =>
   request({ url: `${BASE}/courses/${courseId}/extractedRPLFile/${rplFileId}`, method: "GET" });

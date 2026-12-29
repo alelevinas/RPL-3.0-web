@@ -55,6 +55,7 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
       <TopBar
         onMenuClick={() => setSidebarOpen((v) => !v)}
         showMenu={hasSidebar}
+        courseId={hasSidebar ? Number(pathParts[2]) : undefined}
       />
 
       {hasSidebar && (

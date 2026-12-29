@@ -1,13 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Box, Typography, CircularProgress } from "@mui/material";
+import { Box, Typography, CircularProgress, Button, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from "@mui/material";
+import NextLink from "next/link";
 import CheckIcon from "@mui/icons-material/Check";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useParams } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import * as coursesService from "@/services/coursesService";
 import type { Student } from "@/types";
+import { matchesSearch } from "@/utils/search";
+import { notifyStudentsChanged } from "@/components/PendingStudentsButton";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import { hasPermission } from "@/utils/permissions";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -40,6 +43,8 @@ export default function StudentsPage() {
   const [users, setUsers] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [removing, setRemoving] = useState<Student | null>(null);
 
   useEffect(() => {
     coursesService.getAllStudentsAndTeachersByCourseId(courseId)
@@ -50,6 +55,7 @@ export default function StudentsPage() {
     try {
       await coursesService.acceptStudent(courseId, userId);
       setUsers((prev) => prev.map((u) => u.id === userId ? { ...u, accepted: true } : u));
+      notifyStudentsChanged();
     } catch { setError("Error al aceptar al usuario"); }
   };
 
@@ -57,6 +63,7 @@ export default function StudentsPage() {
     try {
       await coursesService.deleteStudent(courseId, userId);
       setUsers((prev) => prev.filter((u) => u.id !== userId));
+      notifyStudentsChanged();
     } catch { setError("Error al eliminar al usuario"); }
   };
 
@@ -69,8 +76,11 @@ export default function StudentsPage() {
 
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", pt: 8 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
-  const pending = users.filter((u) => !u.accepted);
-  const accepted = users.filter((u) => u.accepted);
+  const memberCount = users.filter((u) => u.accepted).length;
+  const waiting = users.length - memberCount;
+  const found = users.filter((u) => matchesSearch(search, u.name, u.surname, u.email, u.student_id, u.username));
+  const pending = found.filter((u) => !u.accepted);
+  const accepted = found.filter((u) => u.accepted);
 
   const headSx = {
     fontSize: "11px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase" as const,
@@ -86,9 +96,15 @@ export default function StudentsPage() {
           Alumnos y docentes
         </Typography>
         <Typography sx={{ fontSize: "14px", color: t.textMuted, mt: "4px" }}>
-          {accepted.length} miembro{accepted.length !== 1 ? "s" : ""}{pending.length > 0 ? ` · ${pending.length} pendiente${pending.length !== 1 ? "s" : ""}` : ""}
+          {memberCount} miembro{memberCount !== 1 ? "s" : ""}{waiting > 0 ? ` · ${waiting} pendiente${waiting !== 1 ? "s" : ""}` : ""}
         </Typography>
       </Box>
+
+      <Box
+        component="input" type="search" aria-label="Buscar personas" placeholder="Buscar por nombre, padrón o email" value={search}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
+        sx={{ width: "100%", maxWidth: 360, padding: "9px 12px", fontSize: "14px", fontFamily: "inherit", color: t.text, background: t.surface, border: `1px solid ${t.border}`, borderRadius: "8px", mb: "24px", boxSizing: "border-box", "&:focus": { borderColor: t.blue } }}
+      />
 
       {/* Pending */}
       {pending.length > 0 && (
@@ -122,7 +138,7 @@ export default function StudentsPage() {
                           </Box>
                           <Box
                             component="button"
-                            onClick={() => handleDelete(user.id)}
+                            onClick={() => setRemoving(user)}
                             title="Rechazar"
                             sx={{ background: t.redBg, color: t.red, border: "none", borderRadius: "6px", width: "30px", height: "30px", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
                           >
@@ -160,14 +176,20 @@ export default function StudentsPage() {
               {accepted.length === 0 ? (
                 <Box component="tr">
                   <Box component="td" colSpan={canManage ? 6 : 5} sx={{ ...cellSx, textAlign: "center", color: t.textMuted, py: "24px" }}>
-                    No hay miembros aún
+                    {search ? "Nadie coincide con la búsqueda" : "No hay miembros aún"}
                   </Box>
                 </Box>
               ) : accepted.map((user) => (
                 <Box component="tr" key={user.id} sx={{ "&:last-child td": { borderBottom: "none" } }}>
                   <Box component="td" sx={cellSx}><Avatar name={user.name} /></Box>
                   <Box component="td" sx={cellSx}>
-                    <Typography sx={{ fontSize: "13px", fontWeight: 600, color: t.text }}>{user.name} {user.surname}</Typography>
+                    {user.role === "student" ? (
+                      <Box component={NextLink} href={`/courses/${courseId}/students/${user.id}`} title="Ver sus entregas" sx={{ fontWeight: 600, color: t.blue, textDecoration: "none", "&:hover": { textDecoration: "underline" } }}>
+                        {user.name} {user.surname}
+                      </Box>
+                    ) : (
+                      <Typography sx={{ fontSize: "13px", fontWeight: 600, color: t.text }}>{user.name} {user.surname}</Typography>
+                    )}
                   </Box>
                   <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>{user.student_id}</Box>
                   <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>{user.email}</Box>
@@ -201,7 +223,9 @@ export default function StudentsPage() {
                     <Box component="td" sx={cellSx}>
                       <Box
                         component="button"
-                        onClick={() => handleDelete(user.id)}
+                        onClick={() => setRemoving(user)}
+                        aria-label={`Quitar a ${user.name} ${user.surname}`}
+                        title="Quitar del curso"
                         sx={{ background: "none", border: "none", cursor: "pointer", color: t.red, display: "flex", alignItems: "center", p: "4px", borderRadius: "5px", "&:hover": { background: t.redBg } }}
                       >
                         <DeleteIcon sx={{ fontSize: 16 }} />
@@ -214,6 +238,23 @@ export default function StudentsPage() {
           </Box>
         </Box>
       </Box>
+
+      <Dialog open={!!removing} onClose={() => setRemoving(null)} aria-labelledby="remove-title" maxWidth="xs" fullWidth>
+        <DialogTitle id="remove-title">¿{removing?.accepted ? "Quitar" : "Rechazar"} a {removing?.name} {removing?.surname}?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {removing?.accepted
+              ? "Deja de tener acceso al curso. Si quiere volver, tiene que inscribirse y ser aceptado de nuevo."
+              : "Se borra su pedido de inscripción. Puede volver a inscribirse."}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRemoving(null)}>Cancelar</Button>
+          <Button color="error" onClick={() => { if (removing) handleDelete(removing.id); setRemoving(null); }}>
+            {removing?.accepted ? "Quitar del curso" : "Rechazar"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
     </Box>

@@ -22,6 +22,12 @@ export const getAll = (courseId: number, activityId: number): Promise<Submission
   request<SubmissionResult[]>({ url: `${BASE}/courses/${courseId}/activities/${activityId}/submissions`, method: "GET" })
     .then(newestFirst);
 
+/** A student's submissions, for their teachers, newest first. */
+export const getAllFromStudent = (courseId: number, activityId: number, studentId: number): Promise<SubmissionResult[]> =>
+  request<SubmissionResult[]>({
+    url: `${BASE}/courses/${courseId}/activities/${activityId}/students/${studentId}/submissions`, method: "GET",
+  }).then(newestFirst);
+
 /** The files sent in a submission, by name. */
 export const getSubmittedCode = (courseId: number, rplFileId: number): Promise<Record<string, string>> =>
   request({ url: `${BASE}/courses/${courseId}/extractedRPLFileForStudent/${rplFileId}`, method: "GET" })
