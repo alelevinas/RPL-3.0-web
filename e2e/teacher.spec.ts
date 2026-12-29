@@ -46,6 +46,7 @@ test("sees submissions by student and by activity", async ({ page }) => {
   await page.getByRole("button", { name: "Todas las fechas" }).click();
   await page.getByLabel("Ver por").selectOption("activity");
   await expect(page.getByRole("columnheader", { name: "La resolvieron" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Promedio por alumno" })).toBeVisible();
 });
 
 test("edits a category, and an activity's tests, and deletes the activity", async ({ page, request }) => {
@@ -109,4 +110,46 @@ test("creates an inactive activity with its own flags, and students don't see it
   expect(mine.active).toBe(false);
   await expect(page.getByLabel("Flags de compilación")).toHaveValue("-Wall -DMIO");
   expect((await list(student)).filter((a: { name: string }) => a.name === name)).toEqual([]);
+  const seen = await request.get(`${ACTIVITIES_API}/courses/${courseId}/activities/${mine.id}`, { headers: { Authorization: `${student.tokenType} ${student.accessToken}` } });
+  expect(seen.status()).toBe(404);
+});
+
+test("saves unit tests with the activity, and deletes them", async ({ page, request }) => {
+  const teacher = await apiLogin(request, "teacher", "password123");
+  const headers = { Authorization: `${teacher.tokenType} ${teacher.accessToken}` };
+  const base = `${ACTIVITIES_API}/courses/${courseId}`;
+  const [category] = await (await request.get(`${base}/activityCategories`, { headers })).json();
+  const activity = await (await request.post(`${base}/activities`, {
+    headers,
+    multipart: {
+      name: `Unit ${Date.now()}`, description: "x", language: "c", points: "5", category_id: String(category.id), compilation_flags: "", active: "true",
+      starting_files: { name: "main.c", mimeType: "text/plain", buffer: Buffer.from("int f(void) { return 0; }\n") },
+    },
+  })).json();
+  const saved = async () => (await request.get(`${base}/activities/${activity.id}`, { headers })).json();
+
+  await page.goto(`/courses/${courseId}/activities/${activity.id}/edit`);
+  await page.getByRole("button", { name: "Tests y corrección" }).click();
+  await page.getByText("Unit Tests", { exact: true }).click();
+  // The untouched template isn't saved.
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  expect(await saved()).toMatchObject({ activity_unit_tests_content: "", is_io_tested: true });
+
+  const editor = page.locator(".monaco-editor .view-lines").first();
+  await editor.click({ position: { x: 100, y: 30 }, timeout: 30_000 });
+  await page.keyboard.press("Control+A"); // Desktop Chrome is emulated as Windows
+  await page.keyboard.insertText("// mis tests");
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  expect(await saved()).toMatchObject({ activity_unit_tests_content: "// mis tests", is_io_tested: false });
+  await page.getByRole("button", { name: "Guardar unit tests" }).click();
+  await expect(page.getByText("Unit tests guardados")).toBeVisible();
+
+  await page.getByRole("button", { name: "Eliminar unit tests" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click();
+  await expect(page.getByText("Unit tests eliminados")).toBeVisible();
+  expect(await saved()).toMatchObject({ activity_unit_tests_content: "", is_io_tested: true });
+  await request.delete(`${base}/activities/${activity.id}`, { headers });
 });

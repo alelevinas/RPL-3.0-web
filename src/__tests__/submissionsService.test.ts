@@ -108,11 +108,13 @@ describe("watchStatus", () => {
 });
 
 describe("getFinalSolutions", () => {
-  it("reads the files of every definitive solution, without the metadata file", async () => {
-    mockRequest.mockResolvedValueOnce({ submission_rplfile_ids: [4, 9] });
+  it("reads the files of every definitive solution, without the metadata file, and says which is the user's", async () => {
+    mockRequest.mockResolvedValueOnce({ submission_rplfile_ids: [4, 9], own_submission_rplfile_ids: [4] });
     mockRequest.mockResolvedValueOnce([{ "main.c": "a", files_metadata: "{}" }, { "main.c": "b" }]);
 
-    expect(await submissionsService.getFinalSolutions(3, 7)).toEqual([{ "main.c": "a" }, { "main.c": "b" }]);
+    expect(await submissionsService.getFinalSolutions(3, 7)).toEqual([
+      { files: { "main.c": "a" }, mine: true }, { files: { "main.c": "b" }, mine: false },
+    ]);
     expect(mockRequest.mock.calls[0][0].url).toContain("/courses/3/activities/7/allFinalSubmissions");
     expect(mockRequest.mock.calls[1][0].url).toContain("/courses/3/extractedRPLFilesForStudent/4,9");
   });

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Box, Typography, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
+import { Box, Typography, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CheckIcon from "@mui/icons-material/Check";
 import EditIcon from "@mui/icons-material/Edit";
@@ -301,6 +301,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   // Editable name
   const [name, setName] = useState("");
@@ -331,6 +332,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   const [ioTests, setIoTests] = useState<IOTest[]>([]);
   const [unitTestCode, setUnitTestCode] = useState("");
   const [unitTestExists, setUnitTestExists] = useState(false);
+  const [deletingUnitTests, setDeletingUnitTests] = useState(false);
   const [activity, setActivity] = useState<Activity | null>(null);
 
   // Load categories always (needed for create too)
@@ -394,6 +396,24 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
     });
   };
 
+  const saveUnitTests = async (id: number) => {
+    if (unitTestExists) await activityTestsService.updateUnitTests(courseId, id, unitTestCode);
+    else await activityTestsService.createUnitTests(courseId, id, unitTestCode);
+    setUnitTestExists(true);
+  };
+
+  const handleDeleteUnitTests = async () => {
+    setDeletingUnitTests(false);
+    if (activityId === undefined) return;
+    try {
+      await activityTestsService.deleteUnitTests(courseId, activityId);
+      setUnitTestExists(false);
+      setUnitTestCode(getTestCodeForLanguage(form.language));
+      setTestMode("io");
+      setNotice("Unit tests eliminados");
+    } catch { setError("Error al eliminar los unit tests"); }
+  };
+
   const handleSave = async () => {
     if (saveState === "saving") return;
     if (!name.trim()) { setError("El nombre de la actividad es requerido"); return; }
@@ -430,22 +450,20 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         // Update URL without full reload so tabs unlock
         router.replace(`/courses/${courseId}/activities/${created.id}/edit`);
       } else {
-        // Save all changes
-        await Promise.all([
-          activitiesService.edit(courseId, activityId, {
-            name: name.trim(),
-            description: form.description || undefined,
-            language: form.language,
-            points: form.points,
-            active: form.active,
-            category_id: form.category_id,
-            compilation_flags: form.compilation_flags || undefined,
-            is_io_tested: testMode === "io",
-          }, filesToSave),
-          unitTestExists
-            ? activityTestsService.updateUnitTests(courseId, activityId, unitTestCode)
-            : Promise.resolve(),
-        ]);
+        // Tests written but not saved yet count as a change; the untouched template doesn't.
+        const hasUnitTests = unitTestExists
+          || (testMode === "unit" && !!unitTestCode.trim() && unitTestCode !== getTestCodeForLanguage(form.language));
+        if (hasUnitTests) await saveUnitTests(activityId);
+        await activitiesService.edit(courseId, activityId, {
+          name: name.trim(),
+          description: form.description || undefined,
+          language: form.language,
+          points: form.points,
+          active: form.active,
+          category_id: form.category_id,
+          compilation_flags: form.compilation_flags || undefined,
+          is_io_tested: testMode === "io" || !hasUnitTests,
+        }, filesToSave);
       }
 
       setSaveState("saved");
@@ -862,17 +880,13 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                       height="420px"
                     />
                   </Box>
-                  <Box>
+                  <Box sx={{ display: "flex", gap: "10px" }}>
                     <Box
                       component="button"
                       onClick={async () => {
                         try {
-                          if (unitTestExists) {
-                            await activityTestsService.updateUnitTests(courseId, activityId, unitTestCode);
-                          } else {
-                            await activityTestsService.createUnitTests(courseId, activityId, unitTestCode);
-                            setUnitTestExists(true);
-                          }
+                          await saveUnitTests(activityId);
+                          setNotice("Unit tests guardados");
                         } catch { setError("Error al guardar unit tests"); }
                       }}
                       sx={{
@@ -883,6 +897,18 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                     >
                       Guardar unit tests
                     </Box>
+                    {unitTestExists && (
+                      <Box
+                        component="button"
+                        onClick={() => setDeletingUnitTests(true)}
+                        sx={{
+                          background: "none", color: t.redText, border: `1px solid ${t.border}`, borderRadius: "7px",
+                          padding: "7px 16px", fontSize: "13px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer",
+                        }}
+                      >
+                        Eliminar unit tests
+                      </Box>
+                    )}
                   </Box>
                 </Box>
               )}
@@ -930,6 +956,20 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         </DialogActions>
       </Dialog>
 
+      <Dialog open={deletingUnitTests} onClose={() => setDeletingUnitTests(false)} maxWidth="xs" fullWidth aria-labelledby="delete-unit-tests-title">
+        <DialogTitle id="delete-unit-tests-title">¿Eliminar los unit tests?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Se borran del todo. La actividad pasa a corregirse con los tests de entrada/salida, si tiene.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeletingUnitTests(false)}>Cancelar</Button>
+          <Button color="error" onClick={handleDeleteUnitTests}>Eliminar</Button>
+        </DialogActions>
+      </Dialog>
+
+      <CustomSnackbar open={!!notice} message={notice} severity="success" onClose={() => setNotice("")} />
       <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
     </Box>
   );

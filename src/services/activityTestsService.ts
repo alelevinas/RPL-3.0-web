@@ -14,5 +14,8 @@ export const deleteIOTest = (courseId: number, activityId: number, testId: numbe
 export const createUnitTests = (courseId: number, activityId: number, code: string) =>
   request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/unittests`, body: JSON.stringify({ unit_tests_code: code }), method: "POST" });
 
+export const deleteUnitTests = (courseId: number, activityId: number) =>
+  request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/unittests`, method: "DELETE" });
+
 export const updateUnitTests = (courseId: number, activityId: number, code: string) =>
   request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/unittests`, body: JSON.stringify({ unit_tests_code: code }), method: "PUT" });

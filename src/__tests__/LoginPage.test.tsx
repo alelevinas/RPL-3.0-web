@@ -23,6 +23,7 @@ vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));
 vi.mock("@/services/authenticationService", () => ({
   login: vi.fn(),
   getProfile: vi.fn(),
+  resendEmailToken: vi.fn(),
 }));
 
 const mockLogin = vi.mocked(authService.login);
@@ -74,6 +75,27 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
 
     await waitFor(() => expect(screen.getByText(/validar tu correo/i)).toBeInTheDocument());
+  });
+
+  it("confirms that the validation email was sent again", async () => {
+    mockLogin.mockRejectedValue({ status: 401, err: { detail: "Email not validated" } });
+    vi.mocked(authService.resendEmailToken).mockResolvedValue({} as never);
+    render(<LoginPage />);
+    fireEvent.change(screen.getByLabelText(/usuario/i), { target: { value: "admin" } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "admin123" } });
+    fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reenviar" }));
+    expect(await screen.findByText(/te enviamos otro correo/i)).toBeInTheDocument();
+    expect(authService.resendEmailToken).toHaveBeenCalledWith("admin");
+  });
+
+  it("says the same for an unknown user as for a wrong password", async () => {
+    mockLogin.mockRejectedValue({ status: 404, err: { detail: "User not found" } });
+    render(<LoginPage />);
+    fireEvent.change(screen.getByLabelText(/usuario/i), { target: { value: "nadie" } });
+    fireEvent.change(screen.getByLabelText(/contraseña/i), { target: { value: "admin123" } });
+    fireEvent.click(screen.getByRole("button", { name: /ingresar/i }));
+    expect(await screen.findByText("Usuario o contraseña incorrectos")).toBeInTheDocument();
   });
 
   it("shows session expired notice when localStorage flag is set", () => {
