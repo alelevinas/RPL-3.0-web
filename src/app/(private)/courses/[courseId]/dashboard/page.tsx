@@ -226,7 +226,7 @@ function StudentDashboard({ courseId, currentUserId, t }: { courseId: number; cu
 
   return (
     <Box>
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "20px", mb: "32px" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" }, gap: { xs: "12px", sm: "20px" }, mb: "32px" }}>
         <ProgressRing value={solved} max={total} color={t.green} label="Resueltas" t={t} />
         <ProgressRing value={points} max={maxPoints} color={t.blue} label="Puntos" t={t} />
         <ProgressRing value={solved + started} max={total} color={t.amber} label="Progreso" t={t} />
@@ -499,7 +499,7 @@ function TeacherTabBar({ active, onChange, t }: { active: TeacherTab; onChange: 
     { key: "insights",   label: "Insights", badge: "NUEVO" },
   ];
   return (
-    <Box sx={{ display: "inline-flex", background: t.surface2, borderRadius: "8px", padding: "3px", gap: "2px", mb: "24px" }}>
+    <Box sx={{ display: "inline-flex", maxWidth: "100%", overflowX: "auto", background: t.surface2, borderRadius: "8px", padding: "3px", gap: "2px", mb: "24px" }}>
       {tabs.map(({ key, label, badge }) => (
         <Box
           key={key}

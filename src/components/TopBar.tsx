@@ -103,7 +103,7 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
             onClick={onMenuClick}
             size="small"
             sx={{ color: t.textMuted, mr: "4px" }}
-            aria-label="toggle sidebar"
+            aria-label="Mostrar u ocultar el menú del curso"
           >
             <MenuIcon sx={{ fontSize: 20 }} />
           </IconButton>
@@ -115,7 +115,7 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
           role="button"
           tabIndex={0}
           onKeyDown={(e) => e.key === "Enter" && router.push(isLoggedIn ? "/courses" : "/login")}
-          aria-label="go to home"
+          aria-label="Ir a los cursos"
         >
           <Image
             src={isDark ? "/logo_white_large.png" : "/logo_large.png"}
@@ -150,7 +150,7 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
             disabled={reprocessing}
             size="small"
             sx={{ color: t.textMuted }}
-            aria-label="reprocess stuck submissions"
+            aria-label="Reenviar entregas trabadas"
             title="Reenviar entregas trabadas"
           >
             <ReplayIcon sx={{ fontSize: 18 }} />
@@ -162,7 +162,7 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
           onClick={toggle}
           size="small"
           sx={{ color: t.textMuted }}
-          aria-label={isDark ? "switch to light mode" : "switch to dark mode"}
+          aria-label={isDark ? "Usar modo claro" : "Usar modo oscuro"}
         >
           {isDark
             ? <Brightness7Icon sx={{ fontSize: 18 }} />
@@ -188,7 +188,7 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
                 "&:hover": { background: t.surface2 },
               }}
               role="button"
-              aria-label="user menu"
+              aria-label="Menú de usuario"
               aria-haspopup="true"
               aria-expanded={!!anchorEl}
             >

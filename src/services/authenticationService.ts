@@ -30,9 +30,6 @@ export const validateEmailToken = (token: string) =>
 export const resendEmailToken = (user: string) =>
   request({ url: `${BASE}/auth/resendValidationEmail`, body: JSON.stringify({ username_or_email: user }), method: "POST" });
 
-export const getRoles = () =>
-  request({ url: `${BASE}/auth/roles`, method: "GET" });
-
 export interface University {
   id: number;
   name: string;

@@ -138,19 +138,8 @@ function LoginContent() {
     <Box sx={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: "24px" }}>
       {/* Logo + wordmark */}
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
-        <Image src="/logo_large.png" alt="RPL logo" width={52} height={52} />
+        <Image src={isDark ? "/logo_white_large.png" : "/logo_large.png"} alt="RPL" width={157} height={48} priority />
         <Box sx={{ textAlign: "center" }}>
-          <Typography
-            sx={{
-              fontSize: "24px",
-              fontWeight: 800,
-              letterSpacing: "-0.8px",
-              color: t.text,
-              lineHeight: 1.1,
-            }}
-          >
-            RPL 3.0
-          </Typography>
           <Typography sx={{ fontSize: "14px", color: t.textMuted, mt: "4px" }}>
             Sistema de ejercicios de programación · FIUBA
           </Typography>

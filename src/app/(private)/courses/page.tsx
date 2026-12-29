@@ -133,7 +133,7 @@ function CourseCard({ course, isAdmin, onOpen, onEnroll, onLeave, t }: CourseCar
 
         <Box sx={{ flex: 1 }} />
         {course.enrolled && (
-          <IconButton size="small" aria-label="Salir del curso" title="Salir del curso" onClick={onLeave} sx={{ color: t.textMuted, mr: "8px" }}>
+          <IconButton size="small" aria-label={`Salir de ${course.name} (${course.semester})`} title="Salir del curso" onClick={onLeave} sx={{ color: t.textMuted, mr: "8px" }}>
             <ExitToAppIcon sx={{ fontSize: 18 }} />
           </IconButton>
         )}

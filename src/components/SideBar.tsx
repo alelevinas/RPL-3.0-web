@@ -68,7 +68,7 @@ export default function SideBar({ open, permissions = [] }: Props) {
   return (
     <Box
       component="nav"
-      aria-label="course navigation"
+      aria-label="Menú del curso"
       sx={{
         position: "fixed",
         top: "54px",
@@ -106,7 +106,7 @@ export default function SideBar({ open, permissions = [] }: Props) {
         role="button"
         tabIndex={0}
         onKeyDown={(e) => e.key === "Enter" && router.push("/courses")}
-        aria-label="back to all courses"
+        aria-label="Volver a todos los cursos"
       >
         <ArrowBackIcon sx={{ fontSize: 14 }} />
         <Typography sx={{ fontSize: "13px", fontWeight: 500, color: "inherit" }}>

@@ -5,6 +5,7 @@ import { Box, Typography } from "@mui/material";
 import { useAppState } from "@/lib/state";
 import * as authService from "@/services/authenticationService";
 import * as cloudinaryService from "@/services/cloudinaryService";
+import UniversitySelect from "@/components/UniversitySelect";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
@@ -74,7 +75,7 @@ export default function ProfilePage() {
   const avatarColor = AVATAR_COLORS[((profile.name as string)?.charCodeAt(0) || 0) % AVATAR_COLORS.length];
   const imgUri = profile.img_uri as string | undefined;
 
-  const labelSx = { fontSize: "11px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase" as const, letterSpacing: "0.5px", mb: "5px" };
+  const labelSx = { display: "block", fontSize: "11px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase" as const, letterSpacing: "0.5px", mb: "5px" };
   const inputSx = (disabled?: boolean) => ({
     width: "100%", padding: "8px 11px", fontSize: "14px", fontFamily: "inherit",
     color: disabled ? t.textMuted : t.text, background: disabled ? t.surface2 : t.surface2,
@@ -147,14 +148,11 @@ export default function ProfilePage() {
             <Box sx={labelSx}>Padrón</Box>
             <Box component="input" value={form.student_id} onChange={set("student_id")} sx={inputSx()} />
           </Box>
-          <Box>
-            <Box sx={labelSx}>Universidad</Box>
-            <Box component="input" value={form.university} onChange={set("university")} sx={inputSx()} />
-          </Box>
-          <Box>
-            <Box sx={labelSx}>Carrera</Box>
-            <Box component="input" value={form.degree} onChange={set("degree")} sx={inputSx()} />
-          </Box>
+          <UniversitySelect
+            university={form.university} onUniversity={(university) => setForm((p) => ({ ...p, university }))}
+            degree={form.degree} onDegree={(degree) => setForm((p) => ({ ...p, degree }))}
+            labelSx={labelSx} inputSx={inputSx()}
+          />
 
           <Box sx={{ borderTop: `1px solid ${t.border}`, pt: "14px", display: "flex", flexDirection: "column", gap: "10px" }}>
             <Box>

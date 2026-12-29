@@ -62,7 +62,7 @@ describe("CoursesPage", () => {
   it("leaves a course only after confirming", async () => {
     vi.mocked(coursesService.unenroll).mockResolvedValue({});
     await renderWith(course(true, true));
-    await userEvent.click(screen.getByRole("button", { name: "Salir del curso" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Salir de / }));
     expect(coursesService.unenroll).not.toHaveBeenCalled();
     await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Salir del curso" }));
     expect(coursesService.unenroll).toHaveBeenCalledWith(7);

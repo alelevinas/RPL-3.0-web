@@ -87,12 +87,6 @@ export type UnitTestRunResult = {
   error_messages: string | null;
 };
 
-export type Notification = {
-  message: string;
-  redirect: string;
-  type: string;
-};
-
 export type SubmissionResult = {
   id: number;
   activity_id: number;

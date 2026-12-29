@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Box, Typography, CircularProgress } from "@mui/material";
-import DeleteIcon from "@mui/icons-material/Delete";
+import React, { useState } from "react";
+import { Box, Typography } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
-import * as usersService from "@/services/usersService";
-import type { Student } from "@/types";
-import CustomSnackbar from "@/components/CustomSnackbar";
+import { MAX_USERS_FOUND } from "@/services/usersService";
+import { useUserSearch } from "@/utils/useUserSearch";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 
@@ -26,29 +24,10 @@ function Avatar({ name }: { name: string }) {
 }
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [error, setError] = useState("");
+  const { users, loading, failed } = useUserSearch(search);
   const { isDark } = useThemeMode();
   const t = isDark ? darkTokens : lightTokens;
-
-  useEffect(() => {
-    usersService.getAll().then(setUsers).catch(() => {}).finally(() => setLoading(false));
-  }, []);
-
-  const handleDelete = async (userId: number) => {
-    try {
-      await usersService.deleteUser(userId);
-      setUsers((prev) => prev.filter((u) => u.id !== userId));
-    } catch { setError("Error al eliminar usuario"); }
-  };
-
-  const filtered = users.filter((u) =>
-    `${u.name} ${u.surname} ${u.email} ${u.username} ${u.student_id}`.toLowerCase().includes(search.toLowerCase())
-  );
-
-  if (loading) return <Box sx={{ display: "flex", justifyContent: "center", pt: 8 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
   const headSx = {
     fontSize: "11px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase" as const,
@@ -65,8 +44,9 @@ export default function UsersPage() {
             Usuarios
           </Typography>
           <Typography sx={{ fontSize: "14px", color: t.textMuted, mt: "4px" }}>
-            {filtered.length} usuario{filtered.length !== 1 ? "s" : ""}
-            {search ? ` para "${search}"` : ""}
+            {users.length >= MAX_USERS_FOUND
+              ? `Se muestran ${users.length}. Buscá por nombre o usuario para encontrar a alguien más.`
+              : `${users.length} usuario${users.length !== 1 ? "s" : ""}`}
           </Typography>
         </Box>
 
@@ -77,7 +57,9 @@ export default function UsersPage() {
             component="input"
             value={search}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
-            placeholder="Buscar usuarios…"
+            type="search"
+            aria-label="Buscar usuarios"
+            placeholder="Nombre o usuario"
             sx={{
               padding: "8px 12px 8px 32px", fontSize: "13px", fontFamily: "inherit",
               color: t.text, background: t.surface2, border: `1px solid ${t.border}`,
@@ -88,7 +70,7 @@ export default function UsersPage() {
         </Box>
       </Box>
 
-      <Box sx={{ border: `1px solid ${t.border}`, borderRadius: "10px", overflow: "hidden" }}>
+      <Box sx={{ border: `1px solid ${t.border}`, borderRadius: "10px", overflowX: "auto", opacity: loading ? 0.6 : 1 }}>
         <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
           <Box component="thead">
             <Box component="tr">
@@ -98,17 +80,17 @@ export default function UsersPage() {
               <Box component="th" sx={headSx}>Email</Box>
               <Box component="th" sx={headSx}>Padrón</Box>
               <Box component="th" sx={headSx}>Universidad</Box>
-              <Box component="th" sx={{ ...headSx, width: "50px" }} />
+              <Box component="th" sx={headSx}>Carrera</Box>
             </Box>
           </Box>
           <Box component="tbody">
-            {filtered.length === 0 ? (
+            {users.length === 0 ? (
               <Box component="tr">
                 <Box component="td" colSpan={7} sx={{ ...cellSx, textAlign: "center", color: t.textMuted, py: "32px", borderBottom: "none" }}>
-                  {search ? "No se encontraron usuarios" : "No hay usuarios"}
+                  {loading ? "Buscando…" : failed ? "No se pudieron cargar los usuarios" : "No se encontraron usuarios"}
                 </Box>
               </Box>
-            ) : filtered.map((user) => (
+            ) : users.map((user) => (
               <Box component="tr" key={user.id} sx={{ "&:last-child td": { borderBottom: "none" } }}>
                 <Box component="td" sx={{ ...cellSx, py: "8px" }}><Avatar name={user.name} /></Box>
                 <Box component="td" sx={{ ...cellSx, fontWeight: 500 }}>{user.name} {user.surname}</Box>
@@ -116,22 +98,12 @@ export default function UsersPage() {
                 <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>{user.email}</Box>
                 <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>{user.student_id}</Box>
                 <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>{user.university}</Box>
-                <Box component="td" sx={cellSx}>
-                  <Box
-                    component="button"
-                    onClick={() => handleDelete(user.id)}
-                    sx={{ background: "none", border: "none", cursor: "pointer", color: t.red, display: "flex", alignItems: "center", p: "4px", borderRadius: "5px", "&:hover": { background: t.redBg } }}
-                  >
-                    <DeleteIcon sx={{ fontSize: 16 }} />
-                  </Box>
-                </Box>
+                <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>{user.degree}</Box>
               </Box>
             ))}
           </Box>
         </Box>
       </Box>
-
-      <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
     </Box>
   );
 }

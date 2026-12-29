@@ -21,19 +21,19 @@ function ValidateEmailContent() {
   return (
     <Box sx={{ display: "flex", justifyContent: "center", mt: 12 }}>
       <Paper elevation={3} sx={{ p: 4, textAlign: "center", maxWidth: 400 }}>
-        {status === "loading" && <><CircularProgress /><Typography sx={{ mt: 2 }}>Validating email...</Typography></>}
+        {status === "loading" && <><CircularProgress /><Typography sx={{ mt: 2 }}>Validando tu email…</Typography></>}
         {status === "success" && (
           <>
-            <Typography variant="h5" color="success.main">Email Validated!</Typography>
-            <Typography sx={{ mt: 1 }}>You can now log in.</Typography>
-            <Button variant="contained" sx={{ mt: 2 }} onClick={() => router.push("/login")}>Go to Login</Button>
+            <Typography variant="h5" color="success.main">¡Email validado!</Typography>
+            <Typography sx={{ mt: 1 }}>Ya podés ingresar.</Typography>
+            <Button variant="contained" sx={{ mt: 2 }} onClick={() => router.push("/login")}>Ir al login</Button>
           </>
         )}
         {status === "error" && (
           <>
-            <Typography variant="h5" color="error.main">Validation Failed</Typography>
-            <Typography sx={{ mt: 1 }}>The link may be expired or invalid.</Typography>
-            <Button variant="contained" sx={{ mt: 2 }} onClick={() => router.push("/login")}>Go to Login</Button>
+            <Typography variant="h5" color="error.main">No se pudo validar el email</Typography>
+            <Typography sx={{ mt: 1 }}>El link venció o no es válido. Al ingresar podés pedir uno nuevo.</Typography>
+            <Button variant="contained" sx={{ mt: 2 }} onClick={() => router.push("/login")}>Ir al login</Button>
           </>
         )}
       </Paper>

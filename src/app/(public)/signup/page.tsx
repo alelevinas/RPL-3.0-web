@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Box, Typography } from "@mui/material";
 import NextLink from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
 import * as authService from "@/services/authenticationService";
+import UniversitySelect from "@/components/UniversitySelect";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
@@ -51,17 +52,12 @@ export default function SignupPage() {
     name: "", surname: "", student_id: "", email: "",
     username: "", password: "", university: "", degree: "",
   });
-  const [universities, setUniversities] = useState<authService.University[]>([]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { isDark } = useThemeMode();
   const t = isDark ? darkTokens : lightTokens;
-
-  useEffect(() => {
-    authService.getUniversities().then(setUniversities).catch(() => {});
-  }, []);
 
   const set = (field: string) => (v: string) => setForm((p) => ({ ...p, [field]: v }));
 
@@ -86,9 +82,8 @@ export default function SignupPage() {
     <Box sx={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: "24px" }}>
       {/* Logo + wordmark */}
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
-        <Image src="/logo_large.png" alt="RPL logo" width={52} height={52} />
+        <Image src={isDark ? "/logo_white_large.png" : "/logo_large.png"} alt="RPL" width={157} height={48} priority />
         <Box sx={{ textAlign: "center" }}>
-          <Typography sx={{ fontSize: "24px", fontWeight: 800, letterSpacing: "-0.8px", color: t.text, lineHeight: 1.1 }}>RPL 3.0</Typography>
           <Typography sx={{ fontSize: "14px", color: t.textMuted, mt: "4px" }}>Creá tu cuenta</Typography>
         </Box>
       </Box>
@@ -115,27 +110,16 @@ export default function SignupPage() {
               <Box><FieldLabel>Email</FieldLabel><StyledInput type="email" value={form.email} onChange={set("email")} required t={t} /></Box>
               <Box><FieldLabel>Usuario</FieldLabel><StyledInput value={form.username} onChange={set("username")} required t={t} /></Box>
               <Box><FieldLabel>Contraseña</FieldLabel><StyledInput type="password" value={form.password} onChange={set("password")} required t={t} /></Box>
-              <Box>
-                <FieldLabel>Universidad</FieldLabel>
-                <Box
-                  component="select"
-                  value={form.university}
-                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => set("university")(e.target.value)}
-                  required
-                  sx={{
-                    display: "block", width: "100%", padding: "9px 12px", fontSize: "14px",
-                    fontFamily: "inherit", color: form.university ? t.text : t.textSoft,
-                    background: t.surface2, border: `1.5px solid ${t.border}`,
-                    borderRadius: "7px", outline: "none", boxSizing: "border-box",
-                    "&:focus": { borderColor: t.blue },
-                  }}
-                >
-                  <option value="" disabled>Seleccioná…</option>
-                  {universities.map((u) => <option key={u.name} value={u.name}>{u.name}</option>)}
-                  <option value="other">Otra</option>
-                </Box>
-              </Box>
-              <Box><FieldLabel>Carrera</FieldLabel><StyledInput value={form.degree} onChange={set("degree")} required t={t} /></Box>
+              <UniversitySelect
+                university={form.university} onUniversity={set("university")}
+                degree={form.degree} onDegree={set("degree")}
+                labelSx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}
+                inputSx={{
+                  display: "block", width: "100%", padding: "9px 12px", fontSize: "14px", fontFamily: "inherit", color: t.text,
+                  background: t.surface2, border: `1.5px solid ${t.border}`, borderRadius: "7px", outline: "none", boxSizing: "border-box",
+                  "&:focus": { borderColor: t.blue },
+                }}
+              />
             </Box>
 
             <Box
