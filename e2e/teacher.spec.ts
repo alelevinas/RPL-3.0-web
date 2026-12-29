@@ -1,0 +1,88 @@
+/**
+ * What a teacher manages in a course. Needs the frontend, both APIs and MySQL, with the seed data.
+ */
+import { test, expect } from "@playwright/test";
+import { apiLogin, injectToken, USERS_API, ACTIVITIES_API } from "./helpers/auth";
+
+let courseId: number;
+
+test.beforeEach(async ({ page, request }) => {
+  const teacher = await apiLogin(request, "teacher", "password123");
+  const headers = { Authorization: `${teacher.tokenType} ${teacher.accessToken}` };
+  const courses = await (await request.get(`${USERS_API}/courses`, { headers })).json();
+  courseId = courses.find((c: { enrolled?: boolean }) => c.enrolled).id;
+  await injectToken(page, teacher);
+});
+
+test("finds a student and opens the code they sent", async ({ page }) => {
+  await page.goto(`/courses/${courseId}/students`);
+  await page.getByRole("searchbox").fill("student2");
+  const link = page.getByRole("link", { name: /student 2/i });
+  await expect(page.getByRole("link", { name: /student/i })).toHaveCount(1);
+  await link.click();
+  await expect(page.getByRole("heading", { name: /student 2/i })).toBeVisible();
+
+  await page.getByRole("table").getByRole("button").first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("navigation", { name: "Entregas" }).getByRole("button").first()).toBeVisible();
+  await dialog.getByRole("button", { name: "Código entregado" }).click();
+  await expect(dialog.locator(".view-lines")).not.toBeEmpty({ timeout: 30_000 });
+  await expect(dialog.getByRole("button", { name: "Cargar en el editor" })).toHaveCount(0);
+});
+
+test("asks before removing a student", async ({ page }) => {
+  await page.goto(`/courses/${courseId}/students`);
+  await page.getByRole("button", { name: /^Quitar a Student 3/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("link", { name: /student 3/i })).toBeVisible();
+});
+
+test("sees submissions by student and by activity", async ({ page }) => {
+  await page.goto(`/courses/${courseId}/dashboard`);
+  await page.getByRole("button", { name: "Entregas" }).click();
+  await expect(page.getByRole("link", { name: /student/i })).toHaveCount(8);
+  await page.getByLabel("Fecha").fill("2001-01-01");
+  await expect(page.getByRole("row").nth(1).getByRole("cell").nth(1)).toHaveText("0");
+  await page.getByRole("button", { name: "Todas las fechas" }).click();
+  await page.getByLabel("Ver por").selectOption("activity");
+  await expect(page.getByRole("columnheader", { name: "La resolvieron" })).toBeVisible();
+});
+
+test("edits a category, and an activity's tests, and deletes the activity", async ({ page, request }) => {
+  const teacher = await apiLogin(request, "teacher", "password123");
+  const headers = { Authorization: `${teacher.tokenType} ${teacher.accessToken}` };
+  const base = `${ACTIVITIES_API}/courses/${courseId}`;
+  const stamp = Date.now();
+  const category = await (await request.post(`${base}/activityCategories`, { headers, data: { name: `Cat ${stamp}`, description: "x" } })).json();
+  const activity = await (await request.post(`${base}/activities`, {
+    headers,
+    multipart: {
+      name: `Act ${stamp}`, description: "Hacé **esto**", language: "c", points: "5", category_id: String(category.id),
+      compilation_flags: "", active: "true",
+      starting_files: { name: "main.c", mimeType: "text/plain", buffer: Buffer.from("int main(void) { return 0; }\n") },
+    },
+  })).json();
+  await request.post(`${base}/activities/${activity.id}/iotests`, { headers, data: { name: "t1", test_in: "1", test_out: "uno" } });
+
+  await page.goto(`/courses/${courseId}/activities/${activity.id}/edit`);
+  await page.getByRole("button", { name: "Tests y corrección" }).click();
+  await page.getByRole("button", { name: "Editar t1" }).click();
+  await page.getByPlaceholder("stdout…").fill("dos");
+  await page.getByRole("button", { name: "Guardar test" }).click();
+  await expect(page.getByRole("cell", { name: "dos" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "uno" })).toHaveCount(0);
+
+  await page.goto(`/courses/${courseId}/activities`);
+  await expect(page.getByRole("link", { name: `Act ${stamp}` })).toContainText("Hacé esto"); // no Markdown marks
+  await page.getByRole("button", { name: `Editar la categoría Cat ${stamp}` }).click();
+  await page.getByRole("dialog").getByLabel("Nombre").fill(`Renombrada ${stamp}`);
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByText(`Renombrada ${stamp}`)).toBeVisible();
+
+  await page.getByRole("button", { name: `Eliminar Act ${stamp}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click();
+  await expect(page.getByRole("link", { name: `Act ${stamp}` })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText(`Renombrada ${stamp}`)).toBeVisible();
+  await expect(page.getByRole("link", { name: `Act ${stamp}` })).toHaveCount(0);
+});

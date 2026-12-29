@@ -1,5 +1,19 @@
 import { request } from "@/lib/request";
 
+export type SubmissionStats = {
+  total_submissions: number;
+  successful_submissions: number;
+  submissions_with_build_errors: number;
+  submissions_with_failures: number;
+  submissions_with_runtime_errors: number;
+  total_submitters?: number;
+  total_submitters_with_at_least_one_successful_submission?: number;
+};
+type ActivityMeta = { id: number; name: string; points: number; category_name: string };
+type StudentMeta = { id: number; name: string; surname: string; username: string; student_id?: string };
+export type ActivityStats = SubmissionStats & ActivityMeta;
+export type StudentStats = SubmissionStats & StudentMeta;
+
 const ACTIVITIES_BASE = process.env.NEXT_PUBLIC_ACTIVITIES_API_BASE_URL || "http://localhost:8001/api/v3";
 
 export const getMyActivitiesStats = (courseId: number) =>
@@ -8,28 +22,25 @@ export const getMyActivitiesStats = (courseId: number) =>
 export const getMySubmissionsStats = (courseId: number) =>
   request({ url: `${ACTIVITIES_BASE}/stats/courses/${courseId}/submissions/me`, method: "GET" });
 
-export const getSubmissionStatsByDate = (courseId: number) =>
-  request({ url: `${ACTIVITIES_BASE}/stats/courses/${courseId}/submissions?group_by=date`, method: "GET" });
+/** Counts the students' submissions to the course's active activities. `metadata[i]` says what
+ * `submissions_stats[i]` is about. Rows with no submissions are included, except by date. */
+type StatsFilters = { date?: string; categoryId?: number; activityId?: number; studentId?: number };
 
-export const getSubmissionStatsByStudent = (courseId: number, date?: string) =>
-  request({
-    url: `${ACTIVITIES_BASE}/stats/courses/${courseId}/submissions?group_by=user${date ? `&date=${date}` : ""}`,
-    method: "GET",
-  });
+function getSubmissionStats<M>(courseId: number, groupBy: "user" | "activity" | "date", filters: StatsFilters = {}) {
+  const params = new URLSearchParams({ group_by: groupBy });
+  if (filters.date) params.set("date", filters.date);
+  if (filters.categoryId) params.set("category_id", String(filters.categoryId));
+  if (filters.activityId) params.set("activity_id", String(filters.activityId));
+  if (filters.studentId) params.set("user_id", String(filters.studentId));
+  return request<{ submissions_stats: SubmissionStats[]; metadata: M[] }>({
+    url: `${ACTIVITIES_BASE}/stats/courses/${courseId}/submissions?${params}`, method: "GET",
+  }).then(({ submissions_stats, metadata }) => submissions_stats.map((stats, i) => ({ ...stats, ...metadata[i] })));
+}
 
-export const getSubmissionStatsByActivity = (courseId: number, categoryId?: number, studentId?: number) => {
-  const params = [
-    categoryId ? `&category_id=${categoryId}` : "",
-    studentId ? `&user_id=${studentId}` : "",
-  ].join("");
-  return request({
-    url: `${ACTIVITIES_BASE}/stats/courses/${courseId}/submissions?group_by=activity${params}`,
-    method: "GET",
-  });
-};
+export const getSubmissionStatsByDate = (courseId: number) => getSubmissionStats<{ date: string }>(courseId, "date");
 
-export const getActivityStatsByStudent = (courseId: number, activityId: number) =>
-  request({
-    url: `${ACTIVITIES_BASE}/stats/courses/${courseId}/submissions?group_by=user&activity_id=${activityId}`,
-    method: "GET",
-  });
+export const getSubmissionStatsByStudent = (courseId: number, filters?: StatsFilters): Promise<StudentStats[]> =>
+  getSubmissionStats<StudentMeta>(courseId, "user", filters);
+
+export const getSubmissionStatsByActivity = (courseId: number, filters?: StatsFilters): Promise<ActivityStats[]> =>
+  getSubmissionStats<ActivityMeta>(courseId, "activity", filters);

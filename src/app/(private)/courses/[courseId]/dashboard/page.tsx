@@ -1,38 +1,21 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { Box, Typography, CircularProgress, Autocomplete, TextField } from "@mui/material";
+import { Box, Typography, CircularProgress } from "@mui/material";
 import { useParams } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { hasPermission } from "@/utils/permissions";
 import * as statsService from "@/services/statsService";
+import type { ActivityStats, StudentStats, SubmissionStats } from "@/services/statsService";
+import SubmissionStatsTable from "@/components/SubmissionStatsTable";
 import * as coursesService from "@/services/coursesService";
-import * as activitiesService from "@/services/activitiesService";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type SubmissionStats = {
-  total_submissions: number;
-  successful_submissions: number;
-  submissions_with_build_errors: number;
-  submissions_with_failures: number;
-  submissions_with_runtime_errors: number;
-  avg_error_submissions_by_student?: number;
-  total_submitters_with_at_least_one_successful_submission?: number;
-  total_submitters_without_successful_submissions?: number;
-};
 type ResultCounts = Pick<SubmissionStats, "successful_submissions" | "submissions_with_build_errors" | "submissions_with_failures" | "submissions_with_runtime_errors">;
-type ActivityMeta = { id: number; name: string; points: number; category_name: string };
-type UserMeta = { id: number; name: string; surname: string; username: string; student_id?: string };
-type DateMeta = { date: string };
-type StatsResponse<M> = { submissions_stats: SubmissionStats[]; metadata: M[] };
 type ScoreboardRow = { id: number; name: string; surname: string; img_uri?: string; username?: string; total_score: number; successful_activities_count: number };
-
-function zip<S, M>(stats: S[], meta: M[]): (S & M)[] {
-  return stats.map((s, i) => ({ ...s, ...meta[i] }));
-}
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
 
@@ -274,12 +257,9 @@ function calendarGrid(values: { date: string; count: number }[]): { weeks: (null
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const totalWeeks = 26;
-  const totalDays = totalWeeks * 7;
-  // Start from the Sunday on or before `totalDays` ago
+  // Whole weeks, from Sunday: the last column is the current week.
   const startDay = new Date(today);
-  startDay.setDate(today.getDate() - totalDays + 1);
-  // Align to Sunday
-  startDay.setDate(startDay.getDate() - startDay.getDay());
+  startDay.setDate(today.getDate() - today.getDay() - (totalWeeks - 1) * 7);
 
   const weeks: (null | { date: string; count: number })[][] = [];
   const monthLabels: { label: string; col: number }[] = [];
@@ -289,7 +269,7 @@ function calendarGrid(values: { date: string; count: number }[]): { weeks: (null
   for (let w = 0; w < totalWeeks; w++) {
     const week: (null | { date: string; count: number })[] = [];
     for (let d = 0; d < 7; d++) {
-      const dateStr = cursor.toISOString().split("T")[0];
+      const dateStr = [cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
       const isInRange = cursor <= today;
       week.push(isInRange ? { date: dateStr, count: countMap.get(dateStr) ?? 0 } : null);
       const monthKey = `${cursor.getFullYear()}-${cursor.getMonth()}`;
@@ -313,7 +293,7 @@ function intensityColor(count: number, t: typeof lightTokens): string {
   return t.blue;
 }
 
-function CalendarHeatmap({ values, t }: { values: { date: string; count: number }[]; t: typeof lightTokens }) {
+function CalendarHeatmap({ values, onDay, t }: { values: { date: string; count: number }[]; onDay: (date: string) => void; t: typeof lightTokens }) {
   const { weeks, monthLabels } = calendarGrid(values);
   const W = weeks.length;
   const totalW = W * (CELL + GAP) - GAP;
@@ -339,6 +319,8 @@ function CalendarHeatmap({ values, t }: { values: { date: string; count: number 
               height={CELL}
               rx={2}
               fill={cell ? intensityColor(cell.count, t) : t.surface2}
+              onClick={cell?.count ? () => onDay(cell.date) : undefined}
+              style={{ cursor: cell?.count ? "pointer" : "default" }}
             >
               {cell && <title>{`${cell.date}: ${cell.count} envíos`}</title>}
             </rect>
@@ -359,9 +341,9 @@ function CalendarHeatmap({ values, t }: { values: { date: string; count: number 
 
 // ─── Teacher: Calendario tab ──────────────────────────────────────────────────
 
-function CalendarioTab({ courseId, course, t }: { courseId: number; course: { semester_start_date?: string; semester_end_date?: string }; t: typeof lightTokens }) {
+function CalendarioTab({ courseId, onDay, t }: { courseId: number; onDay: (date: string) => void; t: typeof lightTokens }) {
   const [heatmapData, setHeatmapData] = useState<{ date: string; count: number }[]>([]);
-  const [topStudents, setTopStudents] = useState<(SubmissionStats & UserMeta)[]>([]);
+  const [topStudents, setTopStudents] = useState<StudentStats[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -369,14 +351,10 @@ function CalendarioTab({ courseId, course, t }: { courseId: number; course: { se
       statsService.getSubmissionStatsByDate(courseId),
       statsService.getSubmissionStatsByStudent(courseId),
     ]).then(([byDate, byStudent]) => {
-      const d = byDate as StatsResponse<DateMeta>;
-      setHeatmapData(zip(d.submissions_stats, d.metadata).map((x) => ({ date: x.date, count: x.total_submissions })));
-      const s = byStudent as StatsResponse<UserMeta>;
-      setTopStudents(zip(s.submissions_stats, s.metadata).sort((a, b) => b.total_submissions - a.total_submissions).slice(0, 5));
+      setHeatmapData(byDate.map((x) => ({ date: x.date, count: x.total_submissions })));
+      setTopStudents(byStudent.filter((s) => s.total_submissions > 0).sort((a, b) => b.total_submissions - a.total_submissions).slice(0, 5));
     }).catch(console.error).finally(() => setLoading(false));
   }, [courseId]);
-
-  void course;
 
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
@@ -386,7 +364,8 @@ function CalendarioTab({ courseId, course, t }: { courseId: number; course: { se
     <Box>
       <Box sx={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: "12px", padding: "20px", mb: "16px", overflowX: "auto" }}>
         <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, mb: "16px" }}>Actividad de entregas</Typography>
-        <CalendarHeatmap values={heatmapData} t={t} />
+        <CalendarHeatmap values={heatmapData} onDay={onDay} t={t} />
+        <Typography sx={{ fontSize: "12px", color: t.textMuted, mt: "10px" }}>Hacé clic en un día para ver quiénes entregaron.</Typography>
       </Box>
 
       {topStudents.length > 0 && (
@@ -414,39 +393,19 @@ function CalendarioTab({ courseId, course, t }: { courseId: number; course: { se
 // ─── Teacher: Insights tab ────────────────────────────────────────────────────
 
 function InsightsTab({ courseId, t }: { courseId: number; t: typeof lightTokens }) {
-  const [actStats, setActStats] = useState<(SubmissionStats & ActivityMeta)[] | null>(null);
-  const [studentStats, setStudentStats] = useState<(SubmissionStats & UserMeta)[] | null>(null);
+  const [actStats, setActStats] = useState<ActivityStats[] | null>(null);
+  const [studentStats, setStudentStats] = useState<StudentStats[] | null>(null);
   const [loading, setLoading] = useState(true);
-  // Search by student
-  const [students, setStudents] = useState<UserMeta[]>([]);
-  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
-  const [studentId, setStudentId] = useState<number | undefined>();
-  const [categoryId, setCategoryId] = useState<number | undefined>();
-  const [studentResult, setStudentResult] = useState<(SubmissionStats & ActivityMeta)[] | null>(null);
-  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     Promise.all([
-      statsService.getSubmissionStatsByActivity(courseId) as Promise<StatsResponse<ActivityMeta>>,
-      statsService.getSubmissionStatsByStudent(courseId) as Promise<StatsResponse<UserMeta>>,
-      coursesService.getAllStudentsByCourseId(courseId),
-      activitiesService.getCategories(courseId),
-    ]).then(([byAct, byStudent, studs, cats]) => {
-      setActStats(zip((byAct as StatsResponse<ActivityMeta>).submissions_stats, (byAct as StatsResponse<ActivityMeta>).metadata).sort((a, b) => b.total_submissions - a.total_submissions));
-      setStudentStats(zip((byStudent as StatsResponse<UserMeta>).submissions_stats, (byStudent as StatsResponse<UserMeta>).metadata));
-      setStudents((studs as UserMeta[]).sort((a, b) => a.name.localeCompare(b.name)));
-      setCategories((cats as { id: number; name: string }[]).sort((a, b) => a.name.localeCompare(b.name)));
+      statsService.getSubmissionStatsByActivity(courseId),
+      statsService.getSubmissionStatsByStudent(courseId),
+    ]).then(([a, s]) => {
+      setActStats(a.sort((x, y) => y.total_submissions - x.total_submissions));
+      setStudentStats(s);
     }).catch(console.error).finally(() => setLoading(false));
   }, [courseId]);
-
-  const search = useCallback(async () => {
-    if (!studentId) return;
-    setSearching(true);
-    try {
-      const r = await statsService.getSubmissionStatsByActivity(courseId, categoryId, studentId) as StatsResponse<ActivityMeta>;
-      setStudentResult(zip(r.submissions_stats, r.metadata));
-    } catch { /* ignore */ } finally { setSearching(false); }
-  }, [courseId, studentId, categoryId]);
 
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
@@ -524,85 +483,18 @@ function InsightsTab({ courseId, t }: { courseId: number; t: typeof lightTokens 
         </Box>
       </Box>
 
-      {/* Detailed search: by student */}
-      <Box sx={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: "12px", padding: "20px", gridColumn: "1/-1" }}>
-        <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, mb: "14px" }}>Buscar por alumno</Typography>
-        <Box sx={{ display: "flex", gap: "12px", mb: "16px", flexWrap: "wrap" }}>
-          <Autocomplete
-            options={students}
-            getOptionLabel={(u) => `${u.name} ${u.surname} (${u.username})`}
-            onChange={(_, v) => setStudentId(v?.id)}
-            sx={{ flex: 1, minWidth: 200 }}
-            renderInput={(p) => <TextField {...p} label="Alumno" size="small" />}
-          />
-          <Autocomplete
-            options={categories}
-            getOptionLabel={(c) => c.name}
-            onChange={(_, v) => setCategoryId(v?.id)}
-            sx={{ flex: 1, minWidth: 200 }}
-            renderInput={(p) => <TextField {...p} label="Categoría (opcional)" size="small" />}
-          />
-          <Box
-            component="button"
-            onClick={search}
-            disabled={!studentId || searching}
-            sx={{
-              background: studentId ? t.blue : t.surface2,
-              color: studentId ? "#fff" : t.textMuted,
-              border: "none",
-              borderRadius: "7px",
-              padding: "8px 18px",
-              fontSize: "13px",
-              fontWeight: 700,
-              fontFamily: "inherit",
-              cursor: studentId ? "pointer" : "default",
-            }}
-          >
-            {searching ? "Buscando…" : "Buscar"}
-          </Box>
-        </Box>
-        {studentResult && studentResult.length > 0 && (
-          <Box sx={{ overflowX: "auto" }}>
-            <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
-              <Box component="thead">
-                <Box component="tr" sx={{ background: t.surface2 }}>
-                  {["Actividad", "Puntos", "Entregas", "Resuelto"].map((h) => (
-                    <Box component="th" key={h} sx={{ padding: "8px 12px", textAlign: "left", fontSize: "11px", fontWeight: 700, color: t.textMuted, letterSpacing: "0.4px", textTransform: "uppercase" }}>
-                      {h}
-                    </Box>
-                  ))}
-                </Box>
-              </Box>
-              <Box component="tbody">
-                {studentResult.map((r, i) => (
-                  <Box component="tr" key={i} sx={{ borderTop: `1px solid ${t.border}` }}>
-                    <Box component="td" sx={{ padding: "8px 12px", color: t.text }}>{r.name}</Box>
-                    <Box component="td" sx={{ padding: "8px 12px", color: t.textMuted }}>{r.points}</Box>
-                    <Box component="td" sx={{ padding: "8px 12px", color: t.textMuted }}>{r.total_submissions}</Box>
-                    <Box component="td" sx={{ padding: "8px 12px" }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: "50%", background: r.successful_submissions > 0 ? t.green : t.red }} />
-                    </Box>
-                  </Box>
-                ))}
-              </Box>
-            </Box>
-          </Box>
-        )}
-        {studentResult?.length === 0 && (
-          <Typography sx={{ fontSize: "13px", color: t.textMuted }}>Sin datos para los filtros seleccionados.</Typography>
-        )}
-      </Box>
     </Box>
   );
 }
 
 // ─── Teacher tab bar ──────────────────────────────────────────────────────────
 
-type TeacherTab = "ranking" | "calendario" | "insights";
+type TeacherTab = "ranking" | "entregas" | "calendario" | "insights";
 
 function TeacherTabBar({ active, onChange, t }: { active: TeacherTab; onChange: (t: TeacherTab) => void; t: typeof lightTokens }) {
   const tabs: { key: TeacherTab; label: string; badge?: string }[] = [
     { key: "ranking",    label: "Ranking" },
+    { key: "entregas",   label: "Entregas" },
     { key: "calendario", label: "Calendario" },
     { key: "insights",   label: "Insights", badge: "NUEVO" },
   ];
@@ -645,13 +537,15 @@ function TeacherTabBar({ active, onChange, t }: { active: TeacherTab; onChange: 
 
 // ─── Teacher Dashboard ────────────────────────────────────────────────────────
 
-function TeacherDashboard({ courseId, currentUserId, course, t }: { courseId: number; currentUserId?: number; course: { semester_start_date?: string; semester_end_date?: string }; t: typeof lightTokens }) {
+function TeacherDashboard({ courseId, currentUserId, t }: { courseId: number; currentUserId?: number; t: typeof lightTokens }) {
   const [tab, setTab] = useState<TeacherTab>("ranking");
+  const [day, setDay] = useState("");
   return (
     <Box>
-      <TeacherTabBar active={tab} onChange={setTab} t={t} />
+      <TeacherTabBar active={tab} onChange={(next) => { setDay(""); setTab(next); }} t={t} />
       {tab === "ranking"    && <ScoreboardList courseId={courseId} currentUserId={currentUserId} t={t} />}
-      {tab === "calendario" && <CalendarioTab courseId={courseId} course={course} t={t} />}
+      {tab === "calendario" && <CalendarioTab courseId={courseId} onDay={(date) => { setDay(date); setTab("entregas"); }} t={t} />}
+      {tab === "entregas"   && <SubmissionStatsTable courseId={courseId} initialDate={day} />}
       {tab === "insights"   && <InsightsTab courseId={courseId} t={t} />}
     </Box>
   );
@@ -688,7 +582,6 @@ export default function DashboardPage() {
         <TeacherDashboard
           courseId={courseId}
           currentUserId={profile?.id}
-          course={course ?? {}}
           t={t}
         />
       ) : (

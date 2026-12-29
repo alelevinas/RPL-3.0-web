@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { Box, Typography, CircularProgress } from "@mui/material";
+import {
+  Box, Typography, CircularProgress, Button, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, IconButton, TextField,
+} from "@mui/material";
+import DeleteIcon from "@mui/icons-material/DeleteOutline";
+import CustomSnackbar from "@/components/CustomSnackbar";
+import { plainText } from "@/utils/markdown";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
@@ -124,10 +129,11 @@ type ActivityCardProps = {
   canManage: boolean;
   onOpen: () => void;
   onEdit: (e: React.MouseEvent) => void;
+  onDelete: () => void;
   t: typeof lightTokens;
 };
 
-function ActivityCard({ activity, canManage, onOpen, onEdit, t }: ActivityCardProps) {
+function ActivityCard({ activity, canManage, onOpen, onEdit, onDelete, t }: ActivityCardProps) {
   const solved = activity.submission_status === "SUCCESS";
   return (
     <Box
@@ -154,7 +160,12 @@ function ActivityCard({ activity, canManage, onOpen, onEdit, t }: ActivityCardPr
     >
       {/* Top row: language badge + dots + points */}
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <LanguageBadge lang={activity.language} />
+        <Box sx={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <LanguageBadge lang={activity.language} />
+          {canManage && !activity.active && (
+            <Box sx={{ background: t.surface2, color: t.textMuted, borderRadius: "4px", padding: "2px 7px", fontSize: "11px", fontWeight: 700 }}>Inactiva</Box>
+          )}
+        </Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <DifficultyDots points={activity.points} t={t} />
           <Typography sx={{ fontSize: "12px", fontWeight: 700, color: t.gold }}>
@@ -181,7 +192,7 @@ function ActivityCard({ activity, canManage, onOpen, onEdit, t }: ActivityCardPr
           flexGrow: 1,
         }}
       >
-        {activity.description}
+        {plainText(activity.description)}
       </Typography>
 
       {/* Footer */}
@@ -219,6 +230,11 @@ function ActivityCard({ activity, canManage, onOpen, onEdit, t }: ActivityCardPr
             <EditIcon sx={{ fontSize: 13 }} />
             Editar
           </Box>
+        )}
+        {canManage && (
+          <IconButton size="small" aria-label={`Eliminar ${activity.name}`} title="Eliminar" onClick={(e) => { e.stopPropagation(); onDelete(); }} sx={{ color: t.textMuted, "&:hover": { color: t.red } }}>
+            <DeleteIcon sx={{ fontSize: 16 }} />
+          </IconButton>
         )}
       </Box>
     </Box>
@@ -338,11 +354,13 @@ type CategorySectionProps = {
   canManage: boolean;
   courseId: number;
   filter: FilterTab;
+  onDeleteActivity: (activity: Activity) => void;
+  onEditCategory: () => void;
   router: ReturnType<typeof useRouter>;
   t: typeof lightTokens;
 };
 
-function CategorySection({ cat, canManage, courseId, filter, router, t }: CategorySectionProps) {
+function CategorySection({ cat, canManage, courseId, filter, onDeleteActivity, onEditCategory, router, t }: CategorySectionProps) {
   const [expanded, setExpanded] = useState(true);
   const progressRef = useRef<HTMLDivElement>(null);
 
@@ -367,8 +385,10 @@ function CategorySection({ cat, canManage, courseId, filter, router, t }: Catego
   return (
     <Box sx={{ mb: "32px" }}>
       {/* Collapsible header */}
+      <Box sx={{ display: "flex", alignItems: "center" }}>
       <Box
         component="button"
+        aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
         sx={{
           display: "flex",
@@ -402,6 +422,12 @@ function CategorySection({ cat, canManage, courseId, filter, router, t }: Catego
           }}
         />
       </Box>
+      {canManage && (
+        <IconButton size="small" aria-label={`Editar la categoría ${cat.name}`} title="Editar categoría" onClick={onEditCategory} sx={{ color: t.textMuted, ml: "4px" }}>
+          <EditIcon sx={{ fontSize: 16 }} />
+        </IconButton>
+      )}
+      </Box>
 
       {/* Progress bar */}
       <Box sx={{ height: "3px", borderRadius: "2px", background: t.border, mb: "14px", overflow: "hidden" }}>
@@ -433,6 +459,7 @@ function CategorySection({ cat, canManage, courseId, filter, router, t }: Catego
               canManage={canManage}
               onOpen={() => router.push(`/courses/${courseId}/activities/${activity.id}`)}
               onEdit={(e) => { e.stopPropagation(); router.push(`/courses/${courseId}/activities/${activity.id}/edit`); }}
+              onDelete={() => onDeleteActivity(activity)}
               t={t}
             />
           ))}
@@ -470,6 +497,9 @@ export default function ActivitiesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
+  const [deleting, setDeleting] = useState<Activity | null>(null);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -480,6 +510,27 @@ export default function ActivitiesPage() {
       setCategories(cats);
     }).finally(() => setLoading(false));
   }, [courseId]);
+
+  const handleDelete = async () => {
+    if (!deleting) return;
+    const { id } = deleting;
+    setDeleting(null);
+    try {
+      await activitiesService.deleteActivity(courseId, id);
+      setActivities((prev) => prev.filter((a) => a.id !== id));
+    } catch { setError("Error al eliminar la actividad"); }
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCategory?.name.trim()) return;
+    const { id, name, description } = editingCategory;
+    try {
+      const saved = await activitiesService.editCategory(courseId, id, { name: name.trim(), description: description ?? "" });
+      setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, name: saved.name, description: saved.description } : c)));
+      setEditingCategory(null);
+    } catch { setError("Error al guardar la categoría"); }
+  };
 
   if (loading) {
     return (
@@ -559,6 +610,8 @@ export default function ActivitiesPage() {
           canManage={canManage}
           courseId={courseId}
           filter={filter}
+          onDeleteActivity={setDeleting}
+          onEditCategory={() => setEditingCategory(cat)}
           router={router}
           t={t}
         />
@@ -571,6 +624,41 @@ export default function ActivitiesPage() {
           </Typography>
         </Box>
       )}
+
+      <Dialog open={!!deleting} onClose={() => setDeleting(null)} aria-labelledby="delete-activity-title" maxWidth="xs" fullWidth>
+        <DialogTitle id="delete-activity-title">¿Eliminar {deleting?.name}?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Los alumnos dejan de verla, también en su puntaje, y no se puede recuperar desde acá. Para ocultarla por un tiempo, editala y marcala como inactiva.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleting(null)}>Cancelar</Button>
+          <Button color="error" onClick={handleDelete}>Eliminar</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!editingCategory} onClose={() => setEditingCategory(null)} aria-labelledby="edit-category-title" maxWidth="xs" fullWidth>
+        <form onSubmit={handleSaveCategory}>
+          <DialogTitle id="edit-category-title">Editar categoría</DialogTitle>
+          <DialogContent sx={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <TextField
+              label="Nombre" required autoFocus size="small" sx={{ mt: "8px" }} value={editingCategory?.name ?? ""}
+              onChange={(e) => setEditingCategory((c) => c && { ...c, name: e.target.value })}
+            />
+            <TextField
+              label="Descripción" size="small" multiline value={editingCategory?.description ?? ""}
+              onChange={(e) => setEditingCategory((c) => c && { ...c, description: e.target.value })}
+            />
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setEditingCategory(null)}>Cancelar</Button>
+            <Button type="submit">Guardar</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
+
+      <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
     </Box>
   );
 }

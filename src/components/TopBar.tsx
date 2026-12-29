@@ -18,11 +18,15 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import * as submissionsService from "@/services/submissionsService";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import PendingStudentsButton from "@/components/PendingStudentsButton";
+import { hasPermission } from "@/utils/permissions";
 import FeedbackLink from "@/components/FeedbackLink";
 
 type Props = {
   onMenuClick?: () => void;
   showMenu?: boolean;
+  /** The course the page is about, if any. */
+  courseId?: number;
 };
 
 const AVATAR_COLORS = ["#005BAA", "#16A34A", "#D97706", "#DC2626", "#7C3AED"];
@@ -35,7 +39,7 @@ function getInitials(name?: string, surname?: string): string {
   return `${name?.[0] ?? ""}${surname?.[0] ?? ""}`.toUpperCase();
 }
 
-export default function TopBar({ onMenuClick, showMenu = false }: Props) {
+export default function TopBar({ onMenuClick, showMenu = false, courseId }: Props) {
   const { isDark, toggle } = useThemeMode();
   const state = useAppState();
   const router = useRouter();
@@ -122,6 +126,10 @@ export default function TopBar({ onMenuClick, showMenu = false }: Props) {
         </Box>
 
         <Box sx={{ flex: 1 }} />
+
+        {isLoggedIn && !!courseId && hasPermission((state.permissions as string[]) || [], "user_manage") && (
+          <PendingStudentsButton courseId={courseId} color={t.textMuted} />
+        )}
 
         <FeedbackLink
           aria-label="Enviar comentarios"

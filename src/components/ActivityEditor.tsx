@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Box, Typography, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CheckIcon from "@mui/icons-material/Check";
+import EditIcon from "@mui/icons-material/Edit";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useRouter } from "next/navigation";
@@ -64,9 +65,13 @@ function TabBar({ active, onChange, disabledTabs, t }: {
         return (
           <Box
             key={tab}
-            onClick={() => !isDisabled && onChange(tab)}
+            component="button"
+            disabled={isDisabled}
+            aria-pressed={isActive}
+            onClick={() => onChange(tab)}
             title={isDisabled ? "Guardá la actividad primero" : undefined}
             sx={{
+              background: "none", border: "none", fontFamily: "inherit",
               px: "4px", py: "12px", mr: "24px", fontSize: "13px", fontWeight: 600,
               color: isDisabled ? t.textSoft : isActive ? t.blue : t.textMuted,
               borderBottom: isActive ? `2px solid ${t.blue}` : "2px solid transparent",
@@ -129,16 +134,23 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
 }) {
   const [newTest, setNewTest] = useState({ name: "", test_in: "", test_out: "" });
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const clear = () => {
+    setEditingId(null);
+    setNewTest({ name: "", test_in: "", test_out: "" });
+  };
 
   const handleAdd = async () => {
     if (!newTest.name.trim()) return;
     setAdding(true);
     try {
-      await activityTestsService.createIOTest(courseId, activityId, newTest);
+      if (editingId === null) await activityTestsService.createIOTest(courseId, activityId, newTest);
+      else await activityTestsService.editIOTest(courseId, activityId, editingId, newTest);
       const updated = await activitiesService.get(courseId, activityId);
       setIoTests(updated.activity_io_tests || []);
-      setNewTest({ name: "", test_in: "", test_out: "" });
-    } catch { onError("Error al agregar test"); }
+      clear();
+    } catch { onError(editingId === null ? "Error al agregar test" : "Error al guardar el test"); }
     finally { setAdding(false); }
   };
 
@@ -146,6 +158,7 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
     try {
       await activityTestsService.deleteIOTest(courseId, activityId, id);
       setIoTests((prev) => prev.filter((t) => t.id !== id));
+      if (id === editingId) clear();
     } catch { onError("Error al eliminar test"); }
   };
 
@@ -190,6 +203,8 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
           component="button"
           onClick={handleAdd}
           disabled={adding || !newTest.name.trim()}
+          aria-label={editingId === null ? "Agregar test" : "Guardar test"}
+          title={editingId === null ? "Agregar test" : "Guardar test"}
           sx={{
             display: "flex", alignItems: "center", justifyContent: "center",
             background: t.blue, color: "#fff", border: "none", borderRadius: "7px",
@@ -197,9 +212,22 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
             opacity: (adding || !newTest.name.trim()) ? 0.5 : 1, alignSelf: "flex-end",
           }}
         >
-          <AddIcon sx={{ fontSize: 16 }} />
+          {editingId === null ? <AddIcon sx={{ fontSize: 16 }} /> : <CheckIcon sx={{ fontSize: 16 }} />}
         </Box>
       </Box>
+      {editingId !== null && (
+        <Typography sx={{ fontSize: "13px", color: t.textMuted }}>
+          Editando un test.{" "}
+          <Box component="button" onClick={clear} sx={{ background: "none", border: "none", padding: 0, color: t.blue, fontSize: "13px", fontFamily: "inherit", fontWeight: 600, cursor: "pointer" }}>
+            Cancelar
+          </Box>
+        </Typography>
+      )}
+      {newTest.test_out.endsWith("\n") && (
+        <Typography sx={{ fontSize: "13px", color: t.text }}>
+          La salida esperada termina con un renglón vacío. RPL le saca el último salto de línea a lo que imprime el alumno, así que solo coincide si imprime uno de más.
+        </Typography>
+      )}
 
       {/* Table */}
       {ioTests.length > 0 ? (
@@ -208,7 +236,7 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
             <Box component="thead">
               <Box component="tr">
                 {["Nombre", "Entrada", "Salida esperada", ""].map((h, i) => (
-                  <Box key={i} component="th" sx={{ ...headSx, width: i === 3 ? "40px" : undefined, textAlign: "left" }}>{h}</Box>
+                  <Box key={i} component="th" sx={{ ...headSx, width: i === 3 ? "72px" : undefined, textAlign: "left" }}>{h}</Box>
                 ))}
               </Box>
             </Box>
@@ -218,11 +246,22 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
                   <Box component="td" sx={cellSx}>{test.name}</Box>
                   <Box component="td" sx={{ ...cellSx, fontFamily: "var(--font-jetbrains-mono, monospace)", fontSize: "12px", whiteSpace: "pre-wrap", maxWidth: "200px" }}>{test.test_in}</Box>
                   <Box component="td" sx={{ ...cellSx, fontFamily: "var(--font-jetbrains-mono, monospace)", fontSize: "12px", whiteSpace: "pre-wrap", maxWidth: "200px" }}>{test.test_out}</Box>
-                  <Box component="td" sx={cellSx}>
+                  <Box component="td" sx={{ ...cellSx, whiteSpace: "nowrap" }}>
                     <Box
                       component="button"
+                      aria-label={`Editar ${test.name}`}
+                      title="Editar"
+                      onClick={() => { setEditingId(test.id); setNewTest({ name: test.name, test_in: test.test_in, test_out: test.test_out }); }}
+                      sx={{ background: "none", border: "none", cursor: "pointer", color: t.textMuted, p: "4px" }}
+                    >
+                      <EditIcon sx={{ fontSize: 16 }} />
+                    </Box>
+                    <Box
+                      component="button"
+                      aria-label={`Eliminar ${test.name}`}
+                      title="Eliminar"
                       onClick={() => handleDelete(test.id)}
-                      sx={{ background: "none", border: "none", cursor: "pointer", color: t.red, display: "flex", alignItems: "center", p: "4px" }}
+                      sx={{ background: "none", border: "none", cursor: "pointer", color: t.red, p: "4px" }}
                     >
                       <DeleteIcon sx={{ fontSize: 16 }} />
                     </Box>
@@ -715,7 +754,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         {activeTab === "Código inicial" && (
           <Box sx={{ display: "flex", height: "100%", overflow: "hidden", position: "relative" }}>
             <Box sx={{ flexGrow: 1, overflow: "hidden" }}>
-              <MultipleTabsEditor files={files} language={form.language} onChange={setFiles} />
+              <MultipleTabsEditor files={files} language={form.language} onChange={setFiles} height="100%" />
             </Box>
 
             {!isCreateMode && (
