@@ -164,7 +164,7 @@ export default function SubmissionDetail({ courseId, submission, onLoad, action 
       {submission.ai_hint && (
         <Box sx={{ mt: "16px", background: t.blueBg, border: `1px solid ${t.blue}44`, borderRadius: "9px", padding: "14px 16px" }}>
           <Typography sx={{ fontSize: "12px", fontWeight: 700, color: t.blue, mb: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
-            ✨ Sugerencia del asistente IA
+            Sugerencia
           </Typography>
           <Typography sx={{ fontSize: "13px", color: t.text, lineHeight: 1.6 }}>
             {submission.ai_hint}

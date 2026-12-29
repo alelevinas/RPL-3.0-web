@@ -27,6 +27,7 @@ test("from a new activity to a graded submission", async ({ page, request, brows
   await injectToken(page, teacher);
   await page.goto(`/courses/${courseId}/activities`);
   await page.getByRole("button", { name: "Nueva actividad" }).first().click();
+  await page.waitForURL("**/activity/create");
   await page.getByText("Nueva actividad").first().click();
   await page.getByPlaceholder("Nombre de la actividad").fill(name);
   await page.keyboard.press("Enter");
