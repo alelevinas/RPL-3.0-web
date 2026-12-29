@@ -4,11 +4,12 @@ import React, { useState, useEffect } from "react";
 import { Box, Typography, CircularProgress } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useParams, useRouter } from "next/navigation";
+import MultipleTabsEditor from "@/components/MultipleTabsEditor";
+import * as activitiesService from "@/services/activitiesService";
 import * as submissionsService from "@/services/submissionsService";
-import type { SubmissionResult } from "@/types";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
-import { submissionStatus } from "@/utils/submissionStatus";
+import type { Activity } from "@/types";
 
 export default function DefinitivesPage() {
   const params = useParams();
@@ -18,91 +19,76 @@ export default function DefinitivesPage() {
   const { isDark } = useThemeMode();
   const t = isDark ? darkTokens : lightTokens;
 
-  const [submissions, setSubmissions] = useState<SubmissionResult[]>([]);
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const [solutions, setSolutions] = useState<Record<string, string>[]>([]);
+  const [selected, setSelected] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState("");
 
   useEffect(() => {
-    submissionsService.getAllFinalSubmissions(courseId, activityId)
-      .then(setSubmissions).catch(() => {}).finally(() => setLoading(false));
+    Promise.all([activitiesService.get(courseId, activityId), submissionsService.getFinalSolutions(courseId, activityId)])
+      .then(([a, s]) => { setActivity(a); setSolutions(s); })
+      .catch((e) => setProblem(
+        e?.status === 403
+          ? "Para ver las soluciones de los demás, primero marcá la tuya como definitiva."
+          : "No se pudieron cargar las soluciones. Probá de nuevo más tarde.",
+      ))
+      .finally(() => setLoading(false));
   }, [courseId, activityId]);
 
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", pt: 8 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
-  const headSx = {
-    fontSize: "11px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase" as const,
-    letterSpacing: "0.6px", padding: "10px 14px", background: t.surface2,
-    borderBottom: `1px solid ${t.border}`, textAlign: "left" as const,
-  };
-  const cellSx = { fontSize: "13px", color: t.text, padding: "11px 14px", borderBottom: `1px solid ${t.border}` };
-
   return (
     <Box>
-      <Box sx={{ display: "flex", alignItems: "center", gap: "12px", mb: "24px" }}>
-        <Box
-          component="button"
-          onClick={() => router.back()}
-          sx={{
-            display: "flex", alignItems: "center", gap: "6px",
-            background: "none", border: "none", cursor: "pointer",
-            color: t.textMuted, fontSize: "13px", fontWeight: 500, fontFamily: "inherit",
-            borderRadius: "6px", padding: "4px 8px",
-            "&:hover": { background: t.surface2, color: t.text },
-          }}
-        >
-          <ArrowBackIcon sx={{ fontSize: 15 }} />
-          Volver
-        </Box>
-        <Box sx={{ width: "1px", height: "16px", background: t.border }} />
-        <Box>
-          <Typography sx={{ fontSize: "26px", fontWeight: 800, letterSpacing: "-0.8px", color: t.text, lineHeight: 1.1 }}>
-            Entregas finales
-          </Typography>
-          <Typography sx={{ fontSize: "14px", color: t.textMuted, mt: "4px" }}>
-            {submissions.length} entrega{submissions.length !== 1 ? "s" : ""}
-          </Typography>
-        </Box>
+      <Box
+        component="button"
+        onClick={() => router.push(`/courses/${courseId}/activities/${activityId}`)}
+        sx={{
+          display: "flex", alignItems: "center", gap: "6px", background: "none", border: "none", cursor: "pointer",
+          color: t.textMuted, fontSize: "13px", fontWeight: 500, fontFamily: "inherit", padding: "4px 0", mb: "12px",
+          "&:hover": { color: t.text },
+        }}
+      >
+        <ArrowBackIcon sx={{ fontSize: 15 }} />
+        Volver a la actividad
       </Box>
+      <Typography component="h1" sx={{ fontSize: "26px", fontWeight: 800, letterSpacing: "-0.8px", color: t.text, lineHeight: 1.1 }}>
+        Soluciones definitivas
+      </Typography>
+      <Typography sx={{ fontSize: "14px", color: t.textMuted, mt: "4px", mb: "20px" }}>{activity?.name}</Typography>
 
-      <Box sx={{ border: `1px solid ${t.border}`, borderRadius: "10px", overflow: "hidden" }}>
-        <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
-          <Box component="thead">
-            <Box component="tr">
-              <Box component="th" sx={headSx}>Alumno</Box>
-              <Box component="th" sx={headSx}>Estado</Box>
-              <Box component="th" sx={headSx}>Fecha</Box>
-            </Box>
-          </Box>
-          <Box component="tbody">
-            {submissions.length === 0 ? (
-              <Box component="tr">
-                <Box component="td" colSpan={3} sx={{ ...cellSx, textAlign: "center", color: t.textMuted, py: "32px", borderBottom: "none" }}>
-                  No hay entregas finales aún
-                </Box>
+      {problem && <Typography role="alert" sx={{ fontSize: "14px", color: t.text }}>{problem}</Typography>}
+      {!problem && solutions.length === 0 && (
+        <Typography sx={{ fontSize: "14px", color: t.textMuted }}>Nadie marcó una solución definitiva todavía.</Typography>
+      )}
+
+      {activity && solutions.length > 0 && (
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "180px 1fr" }, gap: "16px" }}>
+          <Box
+            component="nav"
+            aria-label="Soluciones"
+            sx={{ display: "flex", flexDirection: { xs: "row", md: "column" }, gap: "4px", overflow: "auto", maxHeight: { md: "65vh" } }}
+          >
+            {solutions.map((_, i) => (
+              <Box
+                key={i}
+                component="button"
+                aria-current={i === selected}
+                onClick={() => setSelected(i)}
+                sx={{
+                  background: i === selected ? t.blueBg : "none", color: i === selected ? t.blue : t.text,
+                  border: "none", borderRadius: "7px", padding: "8px 12px", fontSize: "13px", flexShrink: 0,
+                  fontWeight: i === selected ? 700 : 500, fontFamily: "inherit", textAlign: "left", cursor: "pointer",
+                  "&:hover": { background: i === selected ? t.blueBg : t.surface2 },
+                }}
+              >
+                Solución {i + 1}
               </Box>
-            ) : submissions.map((sub) => {
-              const style = submissionStatus(sub.submission_status);
-              return (
-                <Box component="tr" key={sub.id} sx={{ "&:last-child td": { borderBottom: "none" } }}>
-                  <Box component="td" sx={{ ...cellSx, fontWeight: 500 }}>{sub.submission_rplfile_name}</Box>
-                  <Box component="td" sx={cellSx}>
-                    <Box sx={{
-                      display: "inline-block", fontSize: "12px", fontWeight: 700,
-                      background: t[style.bg],
-                      color: t[style.color],
-                      borderRadius: "5px", padding: "2px 8px",
-                    }}>
-                      {style.label}
-                    </Box>
-                  </Box>
-                  <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>
-                    {new Date(sub.submission_date).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}
-                  </Box>
-                </Box>
-              );
-            })}
+            ))}
           </Box>
+          <MultipleTabsEditor key={selected} files={solutions[selected]} language={activity.language} readOnly height="60vh" />
         </Box>
-      </Box>
+      )}
     </Box>
   );
 }

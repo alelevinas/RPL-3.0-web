@@ -75,6 +75,6 @@ describe("TopBar — reprocess button", () => {
 
     fireEvent.click(screen.getByLabelText("reprocess stuck submissions"));
 
-    await waitFor(() => screen.getByText("2 submission(s) requeued"));
+    await waitFor(() => screen.getByText("Se reenviaron 2 entregas"));
   });
 });

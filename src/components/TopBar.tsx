@@ -6,6 +6,9 @@ import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import MenuIcon from "@mui/icons-material/Menu";
 import Brightness4Icon from "@mui/icons-material/Brightness4";
 import Brightness7Icon from "@mui/icons-material/Brightness7";
+import PersonOutlineIcon from "@mui/icons-material/PersonOutline";
+import GroupIcon from "@mui/icons-material/Group";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import LogoutIcon from "@mui/icons-material/Logout";
 import ReplayIcon from "@mui/icons-material/Replay";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -50,12 +53,18 @@ export default function TopBar({ onMenuClick, showMenu = false }: Props) {
     setReprocessing(true);
     try {
       const result = await submissionsService.reprocessAll() as unknown[];
-      setReprocessMsg(`${result.length} submission(s) requeued`);
+      setReprocessMsg(result.length === 1 ? "Se reenvió 1 entrega" : `Se reenviaron ${result.length} entregas`);
     } catch {
-      setReprocessMsg("Error triggering reprocess");
+      setReprocessMsg("Error al reenviar las entregas trabadas");
     } finally {
       setReprocessing(false);
     }
+  };
+
+  const menuItemSx = { gap: 1.5, color: t.text, fontSize: "14px", py: 1.5 };
+  const goTo = (path: string) => {
+    setAnchorEl(null);
+    router.push(path);
   };
 
   const handleLogout = () => {
@@ -107,21 +116,9 @@ export default function TopBar({ onMenuClick, showMenu = false }: Props) {
           <Image
             src={isDark ? "/logo_white_large.png" : "/logo_large.png"}
             alt="RPL logo"
-            width={26}
+            width={85}
             height={26}
           />
-          <Typography
-            sx={{
-              fontSize: "20px",
-              fontWeight: 800,
-              letterSpacing: "-0.8px",
-              color: t.text,
-              lineHeight: 1,
-              userSelect: "none",
-            }}
-          >
-            RPL 3.0
-          </Typography>
         </Box>
 
         <Box sx={{ flex: 1 }} />
@@ -146,7 +143,7 @@ export default function TopBar({ onMenuClick, showMenu = false }: Props) {
             size="small"
             sx={{ color: t.textMuted }}
             aria-label="reprocess stuck submissions"
-            title="Reprocess stuck submissions"
+            title="Reenviar entregas trabadas"
           >
             <ReplayIcon sx={{ fontSize: 18 }} />
           </IconButton>
@@ -227,10 +224,23 @@ export default function TopBar({ onMenuClick, showMenu = false }: Props) {
                 </Typography>
               </Box>
               <Divider sx={{ borderColor: t.border }} />
-              <MenuItem
-                onClick={handleLogout}
-                sx={{ gap: 1.5, color: t.text, fontSize: "14px", py: 1.5 }}
-              >
+              <MenuItem onClick={() => goTo("/profile")} sx={menuItemSx}>
+                <PersonOutlineIcon sx={{ fontSize: 16 }} />
+                Perfil
+              </MenuItem>
+              {isAdmin && (
+                <MenuItem onClick={() => goTo("/users")} sx={menuItemSx}>
+                  <GroupIcon sx={{ fontSize: 16 }} />
+                  Usuarios
+                </MenuItem>
+              )}
+              {isAdmin && (
+                <MenuItem onClick={() => goTo("/courses/clone")} sx={menuItemSx}>
+                  <ContentCopyIcon sx={{ fontSize: 16 }} />
+                  Clonar curso
+                </MenuItem>
+              )}
+              <MenuItem onClick={handleLogout} sx={menuItemSx}>
                 <LogoutIcon sx={{ fontSize: 16 }} />
                 Cerrar sesión
               </MenuItem>
