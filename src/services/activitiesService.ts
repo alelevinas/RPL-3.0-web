@@ -1,6 +1,7 @@
 import { request } from "@/lib/request";
 import type { Activity, Category, FilesMetadata, FileDisplayMode } from "@/types";
 import { FILE_DISPLAY_MODE } from "@/types";
+import { getMainFile } from "@/utils/constants";
 
 const BASE = process.env.NEXT_PUBLIC_ACTIVITIES_API_BASE_URL || "http://localhost:8001/api/v3";
 
@@ -69,6 +70,24 @@ export function parseStartingFiles(raw: Record<string, string>): { files: Record
     filesMetadata[name] = { display: (parsed[name]?.display as FileDisplayMode) ?? FILE_DISPLAY_MODE.READ_WRITE };
   }
   return { files, filesMetadata };
+}
+
+/**
+ * The files a student starts from. Python programs run from assignment_main.py, so when an activity
+ * graded by input and output lacks it, the student gets an empty one they can't delete.
+ */
+export function parseStudentFiles(activity: Activity, raw: Record<string, string>) {
+  const { files, filesMetadata } = parseStartingFiles(raw);
+  const main = getMainFile("python");
+  // The metadata also names the files hidden from the student.
+  const hidden = !(main in files) && !!raw.files_metadata && main in JSON.parse(raw.files_metadata);
+  if (!activity.language.startsWith("python") || !activity.is_io_tested || main in files || hidden) {
+    return { files, filesMetadata };
+  }
+  return {
+    files: { [main]: "# tu código", ...files },
+    filesMetadata: { ...filesMetadata, [main]: { display: FILE_DISPLAY_MODE.WRITE_CANT_DELETE } },
+  };
 }
 
 export const getStartingFilesForStudent = (courseId: number, rplFileId: number): Promise<Record<string, string>> =>

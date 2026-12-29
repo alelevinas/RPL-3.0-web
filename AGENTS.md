@@ -75,9 +75,9 @@ change `package-lock.json`; restore it before committing.
 
 ```bash
 npx tsc --noEmit
-npm test                                          # Vitest, 96 tests in December 2026
+npm test                                          # Vitest, 102 tests in December 2026
 npx vitest run src/__tests__/calendar.test.ts     # one file
-E2E_REAL_RUNNER=1 npx playwright test             # 26 browser tests, about 2 minutes
+E2E_REAL_RUNNER=1 npx playwright test             # 32 browser tests, about 3 minutes
 npx playwright test teacher -g "unit tests"       # one of them
 ```
 

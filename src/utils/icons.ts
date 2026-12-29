@@ -6,7 +6,6 @@ export const languageIcons: Record<string, string> = {
   "go_1.19": "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/go/go-original.svg",
   rust: "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/rust/rust-original.svg",
   "rust_1.88.0": "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/rust/rust-original.svg",
-  java_17: "https://cdn.jsdelivr.net/gh/devicons/devicon/icons/java/java-original.svg",
 };
 
 export const getLanguageIcon = (lang: string): string => {
