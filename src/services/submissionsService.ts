@@ -94,8 +94,18 @@ export function watchStatus(
   return controller;
 }
 
-export const getAllFinalSubmissions = (courseId: number, activityId: number): Promise<SubmissionResult[]> =>
-  request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/final_submissions`, method: "GET" });
+/** The definitive solutions of an activity, without their authors. Refused (403) for a student who has
+ * not marked their own. */
+export const getFinalSolutions = async (courseId: number, activityId: number): Promise<Record<string, string>[]> => {
+  const { submission_rplfile_ids: ids } = await request<{ submission_rplfile_ids: number[] }>({
+    url: `${BASE}/courses/${courseId}/activities/${activityId}/allFinalSubmissions`, method: "GET",
+  });
+  if (ids.length === 0) return [];
+  const raw = await request<Record<string, string>[]>({
+    url: `${BASE}/courses/${courseId}/extractedRPLFilesForStudent/${ids.join(",")}`, method: "GET",
+  });
+  return raw.map((files) => parseStartingFiles(files).files);
+};
 
 export const markAsFinal = (courseId: number, activityId: number, submissionId: number) =>
   request({

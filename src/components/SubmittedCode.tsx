@@ -12,7 +12,8 @@ import type { SubmissionResult } from "@/types";
 type Props = {
   courseId: number;
   submission: SubmissionResult;
-  onLoad: (files: Record<string, string>) => void;
+  /** Without it the code can only be read. */
+  onLoad?: (files: Record<string, string>) => void;
 };
 
 /** The code sent in a submission, fetched when the student opens it. */
@@ -59,7 +60,7 @@ export default function SubmittedCode({ courseId, submission, onLoad }: Props) {
           {files && (
             <>
               <MultipleTabsEditor files={files} language={submission.activity_language} readOnly height="280px" />
-              <Box
+              {onLoad && <Box
                 component="button"
                 onClick={() => onLoad(files)}
                 sx={{
@@ -69,7 +70,7 @@ export default function SubmittedCode({ courseId, submission, onLoad }: Props) {
                 }}
               >
                 Cargar en el editor
-              </Box>
+              </Box>}
             </>
           )}
         </Box>

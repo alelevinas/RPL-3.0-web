@@ -22,6 +22,8 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
   const [activeTab, setActiveTab] = useState(0);
   const [newFileName, setNewFileName] = useState("");
   const [showNewFile, setShowNewFile] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
+  const fill = height === "100%";
 
   const safeTab = Math.min(activeTab, Math.max(0, fileNames.length - 1));
   const currentFile = fileNames[safeTab] || "";
@@ -48,9 +50,12 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
   };
 
   const handleAddFile = () => {
-    if (!newFileName || !onChange) return;
+    if (!newFileName.trim() || !onChange) return;
     const ext = getFileExtension(language);
-    const name = newFileName.includes(".") ? newFileName : `${newFileName}${ext}`;
+    const typed = newFileName.trim();
+    const name = typed.includes(".") ? typed : `${typed}${ext}`;
+    // Adding it again would empty the one that is there.
+    if (name in files) { setNameTaken(true); return; }
     onChange({ ...files, [name]: "" });
     setNewFileName("");
     setShowNewFile(false);
@@ -66,8 +71,8 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
   };
 
   return (
-    <Box>
-      <Box sx={{ display: "flex", alignItems: "center", borderBottom: 1, borderColor: "divider" }}>
+    <Box sx={fill ? { height: "100%", minHeight: 0, display: "flex", flexDirection: "column" } : undefined}>
+      <Box sx={{ display: "flex", alignItems: "center", borderBottom: 1, borderColor: "divider", bgcolor: "background.paper", flexShrink: 0 }}>
         <Tabs value={safeTab} onChange={(_, v) => setActiveTab(v)} variant="scrollable" scrollButtons="auto">
           {fileNames.map((name) => (
             <Tab
@@ -88,28 +93,30 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
           ))}
         </Tabs>
         {!readOnly && (
-          <IconButton size="small" onClick={() => setShowNewFile(true)} sx={{ ml: 1 }}>
+          <IconButton size="small" aria-label="Agregar archivo" title="Agregar archivo" onClick={() => setShowNewFile(true)} sx={{ ml: 1, color: "text.primary" }}>
             <AddIcon />
           </IconButton>
         )}
       </Box>
 
       {showNewFile && (
-        <Stack direction="row" spacing={1} sx={{ p: 1 }}>
-          <TextField size="small" placeholder="filename" value={newFileName} onChange={(e) => setNewFileName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleAddFile()} />
-          <Button size="small" onClick={handleAddFile}>Add</Button>
-          <Button size="small" color="inherit" onClick={() => setShowNewFile(false)}>Cancel</Button>
+        <Stack direction="row" spacing={1} sx={{ p: 1, bgcolor: "background.paper", flexShrink: 0 }}>
+          <TextField size="small" autoFocus placeholder="Nombre del archivo" value={newFileName} error={nameTaken} helperText={nameTaken ? "Ya hay un archivo con ese nombre" : undefined} onChange={(e) => { setNewFileName(e.target.value); setNameTaken(false); }} onKeyDown={(e) => e.key === "Enter" && handleAddFile()} />
+          <Button size="small" onClick={handleAddFile}>Agregar</Button>
+          <Button size="small" color="inherit" onClick={() => setShowNewFile(false)}>Cancelar</Button>
         </Stack>
       )}
 
       {currentFile && (
-        <MonacoEditor
-          value={currentContent}
-          language={monacoLang}
-          readOnly={isFileReadOnly(currentFile)}
-          onChange={handleContentChange}
-          height={height}
-        />
+        <Box sx={fill ? { flex: 1, minHeight: 0 } : undefined}>
+          <MonacoEditor
+            value={currentContent}
+            language={monacoLang}
+            readOnly={isFileReadOnly(currentFile)}
+            onChange={handleContentChange}
+            height={height}
+          />
+        </Box>
       )}
     </Box>
   );

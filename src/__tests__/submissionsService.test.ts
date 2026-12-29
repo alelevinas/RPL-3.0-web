@@ -106,3 +106,20 @@ describe("watchStatus", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("getFinalSolutions", () => {
+  it("reads the files of every definitive solution, without the metadata file", async () => {
+    mockRequest.mockResolvedValueOnce({ submission_rplfile_ids: [4, 9] });
+    mockRequest.mockResolvedValueOnce([{ "main.c": "a", files_metadata: "{}" }, { "main.c": "b" }]);
+
+    expect(await submissionsService.getFinalSolutions(3, 7)).toEqual([{ "main.c": "a" }, { "main.c": "b" }]);
+    expect(mockRequest.mock.calls[0][0].url).toContain("/courses/3/activities/7/allFinalSubmissions");
+    expect(mockRequest.mock.calls[1][0].url).toContain("/courses/3/extractedRPLFilesForStudent/4,9");
+  });
+
+  it("asks for no files when nobody marked one", async () => {
+    mockRequest.mockResolvedValueOnce({ submission_rplfile_ids: [] });
+    expect(await submissionsService.getFinalSolutions(3, 7)).toEqual([]);
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+});

@@ -5,7 +5,6 @@ import {
   Box, Typography, CircularProgress, Button, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { useParams, useRouter } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -14,7 +13,7 @@ import * as activitiesService from "@/services/activitiesService";
 import { trackEvent } from "@/lib/analytics";
 import * as submissionsService from "@/services/submissionsService";
 import MultipleTabsEditor from "@/components/MultipleTabsEditor";
-import SubmittedCode from "@/components/SubmittedCode";
+import SubmissionDetail, { StatusChip } from "@/components/SubmissionDetail";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -66,109 +65,7 @@ function WaitingForResult({ sending, status, t }: { sending: boolean; status: st
   );
 }
 
-// ─── Status chip ──────────────────────────────────────────────────────────────
-
 type SubmissionStatus = string | null;
-
-function StatusChip({ status, t, size = "sm" }: { status: SubmissionStatus; t: typeof lightTokens; size?: "sm" | "lg" }) {
-  const { label, waiting, ...tokens } = submissionStatus(status);
-  const bg    = t[tokens.bg];
-  const color = t[tokens.color];
-  const pad   = size === "lg" ? "5px 14px" : "3px 11px";
-  const fs    = size === "lg" ? "13px" : "12px";
-
-  return (
-    <Box sx={{ display: "flex", alignItems: "center", gap: "6px", background: bg, color, borderRadius: "20px", padding: pad, fontSize: fs, fontWeight: 600 }}>
-      {waiting && (
-        <Box sx={{
-          width: 7, height: 7, borderRadius: "50%", background: color, flexShrink: 0,
-          "@keyframes rpl-pulse": { "0%,100%": { transform: "scale(1)", opacity: 1 }, "50%": { transform: "scale(0.85)", opacity: 0.4 } },
-          animation: "rpl-pulse 1.1s ease-in-out infinite",
-        }} />
-      )}
-      {label}
-    </Box>
-  );
-}
-
-// ─── Test result row ──────────────────────────────────────────────────────────
-
-function IOTestRow({ result, defaultOpen, t }: { result: { name: string; test_in: string; expected_output: string; run_output: string }; defaultOpen: boolean; t: typeof lightTokens }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const passed = result.expected_output?.trim() === result.run_output?.trim();
-
-  return (
-    <Box sx={{ borderRadius: "8px", overflow: "hidden", mb: "6px", border: `1px solid ${passed ? t.greenBg : t.redBg}` }}>
-      <Box
-        component="button"
-        onClick={() => setOpen((v) => !v)}
-        sx={{
-          width: "100%", display: "flex", alignItems: "center", gap: "10px",
-          padding: "10px 14px", background: passed ? t.greenBg : t.redBg,
-          border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "left",
-        }}
-      >
-        <Box sx={{ width: 16, height: 16, borderRadius: "50%", background: passed ? t.green : t.red, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <Typography sx={{ color: "#fff", fontSize: "10px", fontWeight: 700, lineHeight: 1 }}>{passed ? "✓" : "✗"}</Typography>
-        </Box>
-        <Typography sx={{ fontSize: "13px", fontWeight: 600, color: passed ? t.green : t.red, flex: 1 }}>{result.name}</Typography>
-        <KeyboardArrowDownIcon sx={{ fontSize: 16, color: passed ? t.green : t.red, transform: open ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform 0.15s" }} />
-      </Box>
-      {open && (
-        <Box sx={{ padding: "12px 14px", background: t.surface }}>
-          {result.test_in && (
-            <Box sx={{ mb: "10px" }}>
-              <Typography sx={{ fontSize: "11px", fontWeight: 700, color: t.textSoft, letterSpacing: "0.4px", textTransform: "uppercase", mb: "4px" }}>Entrada</Typography>
-              <Box component="pre" sx={{ m: 0, p: "8px 10px", background: t.surface2, borderRadius: "6px", fontSize: "12px", fontFamily: "var(--font-jetbrains-mono, monospace)", color: t.text, overflow: "auto", whiteSpace: "pre-wrap" }}>
-                {result.test_in}
-              </Box>
-            </Box>
-          )}
-          <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-            <Box>
-              <Typography sx={{ fontSize: "11px", fontWeight: 700, color: t.greenText, letterSpacing: "0.4px", textTransform: "uppercase", mb: "4px" }}>Esperado</Typography>
-              <Box component="pre" sx={{ m: 0, p: "8px 10px", background: t.greenBg, borderRadius: "6px", fontSize: "12px", fontFamily: "var(--font-jetbrains-mono, monospace)", color: t.text, overflow: "auto", whiteSpace: "pre-wrap" }}>
-                {result.expected_output}
-              </Box>
-            </Box>
-            <Box>
-              <Typography sx={{ fontSize: "11px", fontWeight: 700, color: passed ? t.greenText : t.redText, letterSpacing: "0.4px", textTransform: "uppercase", mb: "4px" }}>Obtenido</Typography>
-              <Box component="pre" sx={{ m: 0, p: "8px 10px", background: passed ? t.greenBg : t.redBg, borderRadius: "6px", fontSize: "12px", fontFamily: "var(--font-jetbrains-mono, monospace)", color: t.text, overflow: "auto", whiteSpace: "pre-wrap" }}>
-                {result.run_output}
-              </Box>
-            </Box>
-          </Box>
-        </Box>
-      )}
-    </Box>
-  );
-}
-
-function UnitTestRow({ result, t }: { result: { name: string; passed: boolean; error_messages: string | null }; t: typeof lightTokens }) {
-  const [open, setOpen] = useState(!result.passed);
-  return (
-    <Box sx={{ borderRadius: "8px", overflow: "hidden", mb: "6px", border: `1px solid ${result.passed ? t.greenBg : t.redBg}` }}>
-      <Box
-        component="button"
-        onClick={() => setOpen((v) => !v)}
-        sx={{ width: "100%", display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", background: result.passed ? t.greenBg : t.redBg, border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}
-      >
-        <Box sx={{ width: 16, height: 16, borderRadius: "50%", background: result.passed ? t.green : t.red, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <Typography sx={{ color: "#fff", fontSize: "10px", fontWeight: 700, lineHeight: 1 }}>{result.passed ? "✓" : "✗"}</Typography>
-        </Box>
-        <Typography sx={{ fontSize: "13px", fontWeight: 600, color: result.passed ? t.green : t.red, flex: 1 }}>{result.name}</Typography>
-        {!result.passed && <KeyboardArrowDownIcon sx={{ fontSize: 16, color: t.red, transform: open ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform 0.15s" }} />}
-      </Box>
-      {open && result.error_messages && (
-        <Box sx={{ padding: "10px 14px", background: t.surface }}>
-          <Box component="pre" sx={{ m: 0, fontSize: "12px", fontFamily: "var(--font-jetbrains-mono, monospace)", color: t.redText, whiteSpace: "pre-wrap" }}>
-            {result.error_messages}
-          </Box>
-        </Box>
-      )}
-    </Box>
-  );
-}
 
 // ─── Right panel tabs ─────────────────────────────────────────────────────────
 
@@ -224,8 +121,10 @@ function HistorialRow({ sub, onSelect, t }: { sub: SubmissionResult; onSelect: (
       </Box>
       <Box sx={{ flex: 1 }}>
         <Typography sx={{ fontSize: "13px", fontWeight: 600, color: t.text }}>{label}</Typography>
-        {testCount > 0 && (
-          <Typography sx={{ fontSize: "11px", color: t.textMuted }}>{testCount} tests</Typography>
+        {(testCount > 0 || sub.is_final_solution) && (
+          <Typography sx={{ fontSize: "11px", color: t.textMuted }}>
+            {[testCount > 0 && `${testCount} tests`, sub.is_final_solution && "Solución definitiva"].filter(Boolean).join(" · ")}
+          </Typography>
         )}
       </Box>
       <Typography sx={{ fontSize: "11px", color: t.textSoft, textAlign: "right" }}>
@@ -258,6 +157,11 @@ export default function SolveActivityPage() {
   const [submissions, setSubmissions] = useState<SubmissionResult[]>([]);
   const [selectedSub, setSelectedSub] = useState<SubmissionResult | null>(null);
   const [activeTab, setActiveTab] = useState<RightTab>("problema");
+  const [siblings, setSiblings] = useState<Activity[]>([]);
+  const [confirmingFinal, setConfirmingFinal] = useState(false);
+  const [markingFinal, setMarkingFinal] = useState(false);
+  // Where to go once the student accepts losing what they did not send.
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
   // The editor's files when last opened, loaded or sent: anything else is work that would be lost.
@@ -285,6 +189,18 @@ export default function SolveActivityPage() {
       setFilesMetadata(filesMetadata);
     }).finally(() => setLoading(false));
   }, [courseId, activityId]);
+
+  // The rest of the category, to move on without going back to the list.
+  const categoryId = activity?.category_id;
+  useEffect(() => {
+    if (categoryId === undefined) return;
+    activitiesService.getAll(courseId)
+      .then((all) => setSiblings(
+        all.filter((a) => a.category_id === categoryId && (a.active || a.id === activityId))
+          .sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true })),
+      ))
+      .catch(() => {});
+  }, [courseId, activityId, categoryId]);
 
   const startWatchingSubmission = useCallback((submissionId: number) => {
     sseRef.current?.abort();
@@ -357,14 +273,39 @@ export default function SolveActivityPage() {
     setFilesToLoad(null);
   };
 
+  const hasUnsentChanges = () => {
+    const names = Object.keys(files);
+    return (
+      names.length !== Object.keys(savedFiles.current).length ||
+      names.some((name) => files[name] !== savedFiles.current[name])
+    );
+  };
+
   const handleLoadSubmission = (submitted: Record<string, string>) => {
     const next = filesFromSubmission(submitted, files, filesMetadata);
-    const names = Object.keys(files);
-    const unsaved =
-      names.length !== Object.keys(savedFiles.current).length ||
-      names.some((name) => files[name] !== savedFiles.current[name]);
-    if (unsaved) setFilesToLoad(next);
+    if (hasUnsentChanges()) setFilesToLoad(next);
     else loadFiles(next);
+  };
+
+  const leaveTo = (path: string) => {
+    if (hasUnsentChanges()) setLeavingTo(path);
+    else router.push(path);
+  };
+
+  const finalSubmission = submissions.find((s) => s.is_final_solution);
+
+  const handleMarkAsFinal = async () => {
+    if (!selectedSub) return;
+    setMarkingFinal(true);
+    try {
+      await submissionsService.markAsFinal(courseId, activityId, selectedSub.id);
+      setSubmissions((prev) => prev.map((s) => (s.id === selectedSub.id ? { ...s, is_final_solution: true } : s)));
+    } catch {
+      setError("No se pudo marcar la solución como definitiva");
+    } finally {
+      setMarkingFinal(false);
+      setConfirmingFinal(false);
+    }
   };
 
   const isProcessing = sseRef.current !== null || submitting;
@@ -386,6 +327,26 @@ export default function SolveActivityPage() {
   }
 
   const currentStatus = liveStatus ?? (submissions[0]?.submission_status ?? null);
+
+  const outlineButtonSx = {
+    background: "none", border: `1px solid ${t.border}`, borderRadius: "7px", padding: "5px 12px", fontSize: "12px",
+    fontWeight: 600, color: t.textMuted, fontFamily: "inherit", cursor: "pointer", flexShrink: 0,
+    "&:hover:not(:disabled)": { borderColor: t.blue, color: t.blue },
+    "&:disabled": { cursor: "default", opacity: 0.55 },
+  };
+
+  let finalAction: React.ReactNode = null;
+  if (selectedSub && finalSubmission?.id === selectedSub.id) {
+    finalAction = <Typography sx={{ fontSize: "12px", fontWeight: 700, color: t.greenText }}>★ Solución definitiva</Typography>;
+  } else if (selectedSub?.submission_status === "SUCCESS" && !finalSubmission) {
+    finalAction = (
+      <Box component="button" onClick={() => setConfirmingFinal(true)} sx={outlineButtonSx}>
+        Marcar como solución definitiva
+      </Box>
+    );
+  }
+
+  const canSeeSolutions = canManage || !!finalSubmission;
 
   return (
     <>
@@ -419,7 +380,7 @@ export default function SolveActivityPage() {
           {/* Left: back + activity info */}
           <Box
             component="button"
-            onClick={() => router.push(`/courses/${courseId}/activities`)}
+            onClick={() => leaveTo(`/courses/${courseId}/activities`)}
             sx={{ display: "flex", alignItems: "center", gap: "6px", background: "none", border: "none", cursor: "pointer", color: t.textMuted, fontFamily: "inherit", fontSize: "13px", fontWeight: 500, "&:hover": { color: t.text }, flexShrink: 0 }}
           >
             <ArrowBackIcon sx={{ fontSize: 15 }} />
@@ -428,9 +389,22 @@ export default function SolveActivityPage() {
 
           <Box sx={{ width: "1px", height: "18px", background: t.border, flexShrink: 0 }} />
 
-          <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 280 }}>
-            {activity.name}
-          </Typography>
+          {siblings.length > 1 ? (
+            <Box
+              component="select"
+              aria-label="Cambiar de actividad"
+              title="Actividades de esta categoría"
+              value={activityId}
+              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => leaveTo(`/courses/${courseId}/activities/${e.target.value}`)}
+              sx={{ fontSize: "14px", fontWeight: 700, color: t.text, background: t.surface, border: `1px solid ${t.border}`, borderRadius: "7px", padding: "5px 8px", fontFamily: "inherit", cursor: "pointer", maxWidth: 280, minWidth: 0, textOverflow: "ellipsis" }}
+            >
+              {siblings.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Box>
+          ) : (
+            <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 280 }}>
+              {activity.name}
+            </Typography>
+          )}
 
           <LangBadge lang={activity.language} />
 
@@ -442,11 +416,21 @@ export default function SolveActivityPage() {
 
           <Box sx={{ flex: 1 }} />
 
+          <Box
+            component="button"
+            disabled={!canSeeSolutions}
+            title={canSeeSolutions ? undefined : "Marcá tu solución definitiva para ver las de los demás"}
+            onClick={() => leaveTo(`/courses/${courseId}/activities/${activityId}/definitives`)}
+            sx={outlineButtonSx}
+          >
+            Ver otras soluciones
+          </Box>
+
           {canManage && (
             <Box
               component="button"
-              onClick={() => router.push(`/courses/${courseId}/activities/${activityId}/edit`)}
-              sx={{ background: "none", border: `1px solid ${t.border}`, borderRadius: "7px", padding: "5px 12px", fontSize: "12px", fontWeight: 600, color: t.textMuted, fontFamily: "inherit", cursor: "pointer", "&:hover": { borderColor: t.blue, color: t.blue } }}
+              onClick={() => leaveTo(`/courses/${courseId}/activities/${activityId}/edit`)}
+              sx={outlineButtonSx}
             >
               Modo profesor
             </Box>
@@ -483,6 +467,7 @@ export default function SolveActivityPage() {
               language={activity.language}
               onChange={setFiles}
               filesMetadata={filesMetadata}
+              height="100%"
             />
           </Box>
 
@@ -522,62 +507,13 @@ export default function SolveActivityPage() {
                     <WaitingForResult sending={submitting} status={liveStatus} t={t} />
                   )}
                   {selectedSub && (
-                    <Box>
-                      {/* Header */}
-                      <Box sx={{ display: "flex", alignItems: "center", gap: "10px", mb: "16px" }}>
-                        <Typography sx={{ fontSize: "12px", color: t.textMuted }}>
-                          {new Date(selectedSub.submission_date).toLocaleString("es")}
-                        </Typography>
-                        <StatusChip status={selectedSub.submission_status} t={t} size="sm" />
-                      </Box>
-
-                      <SubmittedCode key={selectedSub.id} courseId={courseId} submission={selectedSub} onLoad={handleLoadSubmission} />
-
-                      {/* stdout / stderr */}
-                      {selectedSub.stdout && (
-                        <Box sx={{ mb: "12px" }}>
-                          <Typography sx={{ fontSize: "11px", fontWeight: 700, color: t.textSoft, textTransform: "uppercase", letterSpacing: "0.4px", mb: "4px" }}>Salida</Typography>
-                          <Box component="pre" sx={{ m: 0, p: "10px 12px", background: t.surface2, borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-jetbrains-mono, monospace)", color: t.text, overflow: "auto", whiteSpace: "pre-wrap" }}>
-                            {selectedSub.stdout}
-                          </Box>
-                        </Box>
-                      )}
-                      {selectedSub.stderr && (
-                        <Box sx={{ mb: "12px" }}>
-                          <Typography sx={{ fontSize: "11px", fontWeight: 700, color: t.redText, textTransform: "uppercase", letterSpacing: "0.4px", mb: "4px" }}>Errores</Typography>
-                          <Box component="pre" sx={{ m: 0, p: "10px 12px", background: t.redBg, borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-jetbrains-mono, monospace)", color: t.redText, overflow: "auto", whiteSpace: "pre-wrap" }}>
-                            {selectedSub.stderr}
-                          </Box>
-                        </Box>
-                      )}
-                      {selectedSub.exit_message && (
-                        <Box sx={{ mb: "12px", p: "10px 12px", background: t.blueBg, borderRadius: "8px" }}>
-                          <Typography sx={{ fontSize: "13px", color: t.blue }}>{selectedSub.exit_message}</Typography>
-                        </Box>
-                      )}
-
-                      {/* I/O test rows */}
-                      {selectedSub.io_tests_run_results?.map((r) => (
-                        <IOTestRow key={r.id} result={r} defaultOpen={r.expected_output?.trim() !== r.run_output?.trim()} t={t} />
-                      ))}
-
-                      {/* Unit test rows */}
-                      {selectedSub.unit_tests_run_results?.map((r) => (
-                        <UnitTestRow key={r.id} result={r} t={t} />
-                      ))}
-
-                      {/* AI hint */}
-                      {selectedSub.ai_hint && (
-                        <Box sx={{ mt: "16px", background: t.blueBg, border: `1px solid ${t.blue}44`, borderRadius: "9px", padding: "14px 16px" }}>
-                          <Typography sx={{ fontSize: "12px", fontWeight: 700, color: t.blue, mb: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
-                            ✨ Sugerencia del asistente IA
-                          </Typography>
-                          <Typography sx={{ fontSize: "13px", color: t.text, lineHeight: 1.6 }}>
-                            {selectedSub.ai_hint}
-                          </Typography>
-                        </Box>
-                      )}
-                    </Box>
+                    <SubmissionDetail
+                      key={selectedSub.id}
+                      courseId={courseId}
+                      submission={selectedSub}
+                      onLoad={handleLoadSubmission}
+                      action={finalAction}
+                    />
                   )}
                 </Box>
               )}
@@ -608,6 +544,30 @@ export default function SolveActivityPage() {
         <DialogActions>
           <Button onClick={() => setFilesToLoad(null)}>Cancelar</Button>
           <Button onClick={() => filesToLoad && loadFiles(filesToLoad)}>Reemplazar</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={confirmingFinal} onClose={() => setConfirmingFinal(false)} aria-labelledby="final-title" maxWidth="xs" fullWidth>
+        <DialogTitle id="final-title">¿Marcar como solución definitiva?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Tus compañeros van a poder ver este código (RPL no les muestra tu nombre) y vos vas a poder ver el de ellos. No se puede cambiar después.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmingFinal(false)}>Cancelar</Button>
+          <Button onClick={handleMarkAsFinal} disabled={markingFinal}>Marcar como definitiva</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!leavingTo} onClose={() => setLeavingTo(null)} aria-labelledby="leave-title" maxWidth="xs" fullWidth>
+        <DialogTitle id="leave-title">¿Salir sin entregar?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>Tenés cambios en el editor que no entregaste. Si salís, se pierden.</DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLeavingTo(null)}>Seguir editando</Button>
+          <Button onClick={() => { const path = leavingTo; setLeavingTo(null); if (path) router.push(path); }}>Salir</Button>
         </DialogActions>
       </Dialog>
 

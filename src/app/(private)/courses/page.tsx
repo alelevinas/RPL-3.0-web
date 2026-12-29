@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { Box, Typography, CircularProgress } from "@mui/material";
+import {
+  Box, Typography, CircularProgress, Button, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, IconButton,
+} from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import ExitToAppIcon from "@mui/icons-material/ExitToApp";
 import { useRouter } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -19,10 +22,11 @@ type CourseCardProps = {
   isAdmin: boolean;
   onOpen: () => void;
   onEnroll: () => Promise<void>;
+  onLeave: () => void;
   t: typeof lightTokens;
 };
 
-function CourseCard({ course, isAdmin, onOpen, onEnroll, t }: CourseCardProps) {
+function CourseCard({ course, isAdmin, onOpen, onEnroll, onLeave, t }: CourseCardProps) {
   const [enrolling, setEnrolling] = useState(false);
   const canOpen = canOpenCourse(course, isAdmin);
 
@@ -127,6 +131,13 @@ function CourseCard({ course, isAdmin, onOpen, onEnroll, t }: CourseCardProps) {
           {course.semester}
         </Typography>
 
+        <Box sx={{ flex: 1 }} />
+        {course.enrolled && (
+          <IconButton size="small" aria-label="Salir del curso" title="Salir del curso" onClick={onLeave} sx={{ color: t.textMuted, mr: "8px" }}>
+            <ExitToAppIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        )}
+
         {canOpen ? (
           <Box
             component="button"
@@ -191,6 +202,7 @@ export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [leaving, setLeaving] = useState<Course | null>(null);
   const state = useAppState();
   const router = useRouter();
   const { isDark } = useThemeMode();
@@ -218,6 +230,20 @@ export default function CoursesPage() {
       setError("Error al inscribirse en el curso");
     }
   }, []);
+
+  const handleLeave = async () => {
+    if (!leaving) return;
+    const { id } = leaving;
+    setLeaving(null);
+    try {
+      await coursesService.unenroll(id);
+      setCourses((prev) => visibleCourses(
+        prev.map((c) => (c.id === id ? { ...c, enrolled: false, accepted: false } : c)), isAdmin,
+      ));
+    } catch {
+      setError("Error al salir del curso");
+    }
+  };
 
   if (loading) {
     return (
@@ -286,6 +312,7 @@ export default function CoursesPage() {
               isAdmin={isAdmin}
               onOpen={() => router.push(`/courses/${course.id}/dashboard`)}
               onEnroll={() => handleEnroll(course.id)}
+              onLeave={() => setLeaving(course)}
               t={t}
             />
           ))}
@@ -297,6 +324,19 @@ export default function CoursesPage() {
           </Typography>
         </Box>
       )}
+
+      <Dialog open={!!leaving} onClose={() => setLeaving(null)} aria-labelledby="leave-course-title" maxWidth="xs" fullWidth>
+        <DialogTitle id="leave-course-title">¿Salir de {leaving?.name}?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Vas a dejar de ver sus actividades. Para volver, un docente tiene que aceptarte de nuevo.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLeaving(null)}>Cancelar</Button>
+          <Button color="error" onClick={handleLeave}>Salir del curso</Button>
+        </DialogActions>
+      </Dialog>
 
       <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
     </Box>

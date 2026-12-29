@@ -23,6 +23,7 @@ type SubmissionStats = {
   total_submitters_with_at_least_one_successful_submission?: number;
   total_submitters_without_successful_submissions?: number;
 };
+type ResultCounts = Pick<SubmissionStats, "successful_submissions" | "submissions_with_build_errors" | "submissions_with_failures" | "submissions_with_runtime_errors">;
 type ActivityMeta = { id: number; name: string; points: number; category_name: string };
 type UserMeta = { id: number; name: string; surname: string; username: string; student_id?: string };
 type DateMeta = { date: string };
@@ -193,13 +194,40 @@ function ProgressRing({ value, max, color, label, t }: { value: number; max: num
 
 // ─── Student Dashboard ────────────────────────────────────────────────────────
 
+function ResultBreakdown({ stats, t }: { stats: ResultCounts; t: typeof lightTokens }) {
+  const segments = [
+    { label: "Errores de compilación", color: t.amber,   value: stats.submissions_with_build_errors },
+    { label: "Errores de ejecución",   color: t.red,     value: stats.submissions_with_runtime_errors },
+    { label: "Fallos de tests",        color: "#7C3AED", value: stats.submissions_with_failures },
+    { label: "Exitosas",               color: t.green,   value: stats.successful_submissions },
+  ];
+  const total = segments.reduce((sum, { value }) => sum + value, 0) || 1;
+  return (
+    <>
+      <Box sx={{ height: 16, borderRadius: "4px", overflow: "hidden", display: "flex", mb: "12px" }}>
+        {segments.map(({ color, value }) => (
+          <Box key={color} sx={{ height: "100%", background: color, width: `${(value / total) * 100}%` }} />
+        ))}
+      </Box>
+      {segments.map(({ label, color, value }) => (
+        <Box key={label} sx={{ display: "flex", alignItems: "center", gap: "8px", mb: "4px" }}>
+          <Box sx={{ width: 10, height: 10, borderRadius: "2px", background: color, flexShrink: 0 }} />
+          <Typography sx={{ fontSize: "12px", color: t.textMuted, flex: 1 }}>{label}</Typography>
+          <Typography sx={{ fontSize: "12px", fontWeight: 600, color: t.text }}>{value}</Typography>
+        </Box>
+      ))}
+    </>
+  );
+}
+
 function StudentDashboard({ courseId, currentUserId, t }: { courseId: number; currentUserId?: number; t: typeof lightTokens }) {
   const [actStats, setActStats] = useState<Record<string, number> | null>(null);
+  const [subStats, setSubStats] = useState<SubmissionStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    statsService.getMyActivitiesStats(courseId)
-      .then((a) => setActStats(a as Record<string, number>))
+    Promise.all([statsService.getMyActivitiesStats(courseId), statsService.getMySubmissionsStats(courseId)])
+      .then(([a, s]) => { setActStats(a as Record<string, number>); setSubStats(s as SubmissionStats); })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, [courseId]);
@@ -220,6 +248,15 @@ function StudentDashboard({ courseId, currentUserId, t }: { courseId: number; cu
         <ProgressRing value={points} max={maxPoints} color={t.blue} label="Puntos" t={t} />
         <ProgressRing value={solved + started} max={total} color={t.amber} label="Progreso" t={t} />
       </Box>
+
+      {!!subStats?.total_submissions && (
+        <Box sx={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: "12px", padding: "20px", mb: "32px" }}>
+          <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, mb: "14px" }}>
+            Tus entregas ({subStats.total_submissions})
+          </Typography>
+          <ResultBreakdown stats={subStats} t={t} />
+        </Box>
+      )}
 
       <Typography sx={{ fontSize: "18px", fontWeight: 800, color: t.text, mb: "4px" }}>Ranking</Typography>
       <ScoreboardList courseId={courseId} currentUserId={currentUserId} t={t} />
@@ -416,19 +453,10 @@ function InsightsTab({ courseId, t }: { courseId: number; t: typeof lightTokens 
   const top5 = actStats?.slice(0, 5) ?? [];
   const maxAttempts = top5[0]?.total_submissions ?? 1;
 
-  // Distribution totals
-  const distBuild   = actStats?.reduce((s, a) => s + (a.submissions_with_build_errors ?? 0), 0) ?? 0;
-  const distRuntime = actStats?.reduce((s, a) => s + (a.submissions_with_runtime_errors ?? 0), 0) ?? 0;
-  const distFail    = actStats?.reduce((s, a) => s + (a.submissions_with_failures ?? 0), 0) ?? 0;
-  const distSuccess = actStats?.reduce((s, a) => s + (a.successful_submissions ?? 0), 0) ?? 0;
-  const distTotal   = distBuild + distRuntime + distFail + distSuccess || 1;
-
-  const distSegments = [
-    { label: "Errores de compilación", color: t.amber,   value: distBuild },
-    { label: "Errores de runtime",     color: t.red,     value: distRuntime },
-    { label: "Fallos de tests",        color: "#7C3AED", value: distFail },
-    { label: "Exitosas",               color: t.green,   value: distSuccess },
-  ];
+  const totals = { successful_submissions: 0, submissions_with_build_errors: 0, submissions_with_failures: 0, submissions_with_runtime_errors: 0 };
+  for (const a of actStats ?? []) {
+    for (const key of Object.keys(totals) as (keyof typeof totals)[]) totals[key] += a[key] ?? 0;
+  }
 
   // At-risk students: 0 successful, >0 submissions
   const atRisk = studentStats?.filter((s) => s.successful_submissions === 0 && s.total_submissions > 0) ?? [];
@@ -470,18 +498,7 @@ function InsightsTab({ courseId, t }: { courseId: number; t: typeof lightTokens 
           <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, mb: "14px" }}>
             Distribución de entregas
           </Typography>
-          <Box sx={{ height: 16, borderRadius: "4px", overflow: "hidden", display: "flex", mb: "12px" }}>
-            {distSegments.map(({ color, value }) => (
-              <Box key={color} sx={{ height: "100%", background: color, width: `${(value / distTotal) * 100}%`, transition: "width 0.6s cubic-bezier(0.4,0,0.2,1)" }} />
-            ))}
-          </Box>
-          {distSegments.map(({ label, color, value }) => (
-            <Box key={label} sx={{ display: "flex", alignItems: "center", gap: "8px", mb: "4px" }}>
-              <Box sx={{ width: 10, height: 10, borderRadius: "2px", background: color, flexShrink: 0 }} />
-              <Typography sx={{ fontSize: "12px", color: t.textMuted, flex: 1 }}>{label}</Typography>
-              <Typography sx={{ fontSize: "12px", fontWeight: 600, color: t.text }}>{value}</Typography>
-            </Box>
-          ))}
+          <ResultBreakdown stats={totals} t={t} />
         </Box>
 
         {/* At-risk students */}

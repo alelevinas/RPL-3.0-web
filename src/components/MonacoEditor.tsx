@@ -16,7 +16,7 @@ type Props = {
 
 export default function MonacoEditor({ value, language = "c", readOnly = false, height = "400px", onChange }: Props) {
   return (
-    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
+    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden", ...(height === "100%" && { height: "100%" }) }}>
       <Editor
         height={height}
         language={language}
