@@ -7,6 +7,7 @@ import {
 } from "@mui/material";
 import { useParams, useRouter } from "next/navigation";
 import * as coursesService from "@/services/coursesService";
+import ImageField from "@/components/ImageField";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
@@ -186,8 +187,10 @@ export default function EditCoursePage() {
             <Box component="input" type="date" id="course-end" value={form.semester_end_date} onChange={set("semester_end_date")} required sx={inputSx} />)}
         </Box>
 
-        {field("course-img", "URL de imagen (opcional)",
-          <Box component="input" id="course-img" value={form.img_uri} onChange={set("img_uri")} placeholder="https://…" sx={inputSx} />)}
+        <Box>
+          <Box sx={labelSx}>Imagen (opcional)</Box>
+          <ImageField id="course-img" value={form.img_uri} onChange={(url) => setForm((p) => ({ ...p, img_uri: url }))} />
+        </Box>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: "12px", borderTop: `1px solid ${t.border}`, pt: "16px" }}>
           {switchRow("finished", "Curso terminado", "Se muestra como finalizado y deja de ofrecerse para inscribirse.")}

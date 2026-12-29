@@ -112,7 +112,7 @@ export default function StudentsPage() {
           <Typography sx={{ fontSize: "13px", fontWeight: 700, color: t.amber, textTransform: "uppercase", letterSpacing: "0.6px", mb: "10px" }}>
             Pendientes de aprobación ({pending.length})
           </Typography>
-          <Box sx={{ border: `1px solid ${t.border}`, borderRadius: "10px", overflow: "hidden" }}>
+          <Box sx={{ border: `1px solid ${t.border}`, borderRadius: "10px", overflowX: "auto" }}>
             <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
               <Box component="tbody">
                 {pending.map((user) => (
@@ -160,7 +160,7 @@ export default function StudentsPage() {
         <Typography sx={{ fontSize: "13px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: "0.6px", mb: "10px" }}>
           Miembros ({accepted.length})
         </Typography>
-        <Box sx={{ border: `1px solid ${t.border}`, borderRadius: "10px", overflow: "hidden" }}>
+        <Box sx={{ border: `1px solid ${t.border}`, borderRadius: "10px", overflowX: "auto" }}>
           <Box component="table" sx={{ width: "100%", borderCollapse: "collapse" }}>
             <Box component="thead">
               <Box component="tr">

@@ -37,4 +37,9 @@ describe("request on 401", () => {
     expect(localStorage.getItem("rpl_token")).toBeNull();
     expect(localStorage.getItem("sessionExpired")).toBe("true");
   });
+
+  it("accepts an empty 204 answer labelled as JSON", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204, headers: { "content-type": "application/json" } })));
+    await expect(request({ url: "http://x/y", method: "DELETE" })).resolves.toBeUndefined();
+  });
 });

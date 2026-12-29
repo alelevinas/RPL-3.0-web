@@ -367,12 +367,14 @@ export default function SolveActivityPage() {
         {/* Solver TopBar */}
         <Box
           sx={{
-            height: "50px",
+            minHeight: "50px",
             flexShrink: 0,
             display: "flex",
             alignItems: "center",
+            flexWrap: { xs: "wrap", md: "nowrap" },
             px: "16px",
-            gap: "12px",
+            py: { xs: "8px", md: 0 },
+            gap: { xs: "8px", md: "12px" },
             background: t.surface,
             borderBottom: `1px solid ${t.border}`,
           }}
@@ -459,7 +461,7 @@ export default function SolveActivityPage() {
         </Box>
 
         {/* Body: code editor (left) + tabbed panel (right) */}
-        <Box sx={{ flex: 1, display: "grid", gridTemplateColumns: "1fr 1fr", minHeight: 0 }}>
+        <Box sx={{ flex: 1, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, gridTemplateRows: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "minmax(0, 1fr)" }, minHeight: 0 }}>
           {/* Left: Monaco editor */}
           <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0, background: "#1E1E2E" }}>
             <MultipleTabsEditor

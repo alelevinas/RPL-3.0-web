@@ -81,8 +81,32 @@ test("edits a category, and an activity's tests, and deletes the activity", asyn
 
   await page.getByRole("button", { name: `Eliminar Act ${stamp}` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // it hides the page from the check below
   await expect(page.getByRole("link", { name: `Act ${stamp}` })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(`Renombrada ${stamp}`)).toBeVisible();
   await expect(page.getByRole("link", { name: `Act ${stamp}` })).toHaveCount(0);
+});
+
+test("creates an inactive activity with its own flags, and students don't see it", async ({ page, request }) => {
+  const teacher = await apiLogin(request, "teacher", "password123");
+  const student = await apiLogin(request, "student6", "password123");
+  const list = async (who: typeof teacher) =>
+    (await request.get(`${ACTIVITIES_API}/courses/${courseId}/activities`, { headers: { Authorization: `${who.tokenType} ${who.accessToken}` } })).json();
+  const name = `Borrador ${Date.now()}`;
+
+  await page.goto(`/courses/${courseId}/activity/create`);
+  await page.getByText("Nueva actividad").first().click();
+  await page.getByRole("textbox").first().fill(name);
+  await page.keyboard.press("Enter");
+  await page.getByRole("combobox", { name: /categoría/i }).selectOption({ label: "General" });
+  await page.getByLabel("Flags de compilación").fill("-Wall -DMIO");
+  await page.getByRole("button", { name: "Activo", exact: true }).click();
+  await page.getByRole("button", { name: /^(Crear|Guardar)/ }).click();
+  await page.waitForURL("**/edit");
+
+  const mine = (await list(teacher)).find((a: { name: string }) => a.name === name);
+  expect(mine.active).toBe(false);
+  await expect(page.getByLabel("Flags de compilación")).toHaveValue("-Wall -DMIO");
+  expect((await list(student)).filter((a: { name: string }) => a.name === name)).toEqual([]);
 });

@@ -20,6 +20,11 @@ const nextConfig = {
     return [
       { source: "/user/validateEmail", destination: "/user/validate-email", permanent: false },
       { source: "/user/changePassword", destination: "/user/change-password", permanent: false },
+      { source: "/course/:id(\\d+)", destination: "/courses/:id/activities", permanent: false },
+      // Pages of the old app, for bookmarks and links in the courses' materials.
+      { source: "/courses/:id(\\d+)", destination: "/courses/:id/activities", permanent: false },
+      { source: "/courses/:id(\\d+)/activities/:activity(\\d+)/edit/correction", destination: "/courses/:id/activities/:activity/edit", permanent: false },
+      { source: "/forgotPassword", destination: "/forgot-password", permanent: false },
     ];
   },
   images: {

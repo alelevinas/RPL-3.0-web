@@ -419,7 +419,9 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
             description: form.description.trim() || undefined,
             language: form.language,
             points: form.points,
+            active: form.active,
             category_id: form.category_id,
+            compilation_flags: form.compilation_flags.trim() || undefined,
           },
           filesToSave,
         );
@@ -513,7 +515,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
     }}>
       {/* Editor TopBar */}
       <Box sx={{
-        height: "50px", display: "flex", alignItems: "center",
+        minHeight: "50px", display: "flex", alignItems: "center", flexWrap: { xs: "wrap", md: "nowrap" }, py: { xs: "8px", md: 0 },
         borderBottom: `1px solid ${t.border}`, background: t.surface,
         px: "16px", gap: "12px", flexShrink: 0,
       }}>
@@ -661,39 +663,36 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                 />
               </Box>
 
-              {/* Compilation flags (edit mode only) */}
-              {!isCreateMode && (
-                <Box sx={{ flexGrow: 1 }}>
-                  <Box sx={labelSx}>Flags de compilación</Box>
-                  <Box
-                    component="input"
-                    value={form.compilation_flags}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, compilation_flags: e.target.value }))}
-                    placeholder="-g -O2 -Wall"
-                    sx={{ ...inputSx, width: "100%", fontFamily: "var(--font-jetbrains-mono, monospace)" }}
-                  />
-                </Box>
-              )}
+              {/* Compilation flags */}
+              <Box sx={{ flexGrow: 1 }}>
+                <Box sx={labelSx}>Flags de compilación</Box>
+                <Box
+                  component="input"
+                  value={form.compilation_flags}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, compilation_flags: e.target.value }))}
+                  placeholder={isCreateMode ? "Las habituales del lenguaje" : "-g -O2 -Wall"}
+                  aria-label="Flags de compilación"
+                  sx={{ ...inputSx, width: "100%", fontFamily: "var(--font-jetbrains-mono, monospace)" }}
+                />
+              </Box>
 
-              {/* Active toggle (edit mode only) */}
-              {!isCreateMode && (
-                <Box>
-                  <Box sx={labelSx}>Estado</Box>
-                  <Box
-                    component="button"
-                    onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
-                    sx={{
-                      background: form.active ? t.greenBg : t.surface2,
-                      color: form.active ? t.green : t.textMuted,
-                      border: "none", borderRadius: "7px",
-                      padding: "5px 12px", fontSize: "12px", fontWeight: 700, fontFamily: "inherit",
-                      cursor: "pointer", transition: "background 0.12s, color 0.12s",
-                    }}
-                  >
-                    {form.active ? "Activo" : "Inactivo"}
-                  </Box>
+              {/* Active toggle */}
+              <Box>
+                <Box sx={labelSx}>Estado</Box>
+                <Box
+                  component="button"
+                  onClick={() => setForm((p) => ({ ...p, active: !p.active }))}
+                  sx={{
+                    background: form.active ? t.greenBg : t.surface2,
+                    color: form.active ? t.green : t.textMuted,
+                    border: "none", borderRadius: "7px",
+                    padding: "5px 12px", fontSize: "12px", fontWeight: 700, fontFamily: "inherit",
+                    cursor: "pointer", transition: "background 0.12s, color 0.12s",
+                  }}
+                >
+                  {form.active ? "Activo" : "Inactivo"}
                 </Box>
-              )}
+              </Box>
 
               <Box sx={{ ml: "auto" }}>
                 <Box
