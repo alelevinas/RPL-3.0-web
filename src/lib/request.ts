@@ -40,7 +40,10 @@ export async function request<T = any>({ url, method, body, formData, headers = 
 
   let data: unknown;
   const contentType = res.headers.get("content-type");
-  if (contentType?.includes("application/json")) {
+  // The APIs say "application/json" on their 204 answers too, which have nothing to read.
+  if (res.status === 204) {
+    data = undefined;
+  } else if (contentType?.includes("application/json")) {
     data = await res.json();
   } else {
     data = await res.text();

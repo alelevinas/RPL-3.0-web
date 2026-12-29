@@ -81,6 +81,7 @@ test("edits a category, and an activity's tests, and deletes the activity", asyn
 
   await page.getByRole("button", { name: `Eliminar Act ${stamp}` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // it hides the page from the check below
   await expect(page.getByRole("link", { name: `Act ${stamp}` })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(`Renombrada ${stamp}`)).toBeVisible();

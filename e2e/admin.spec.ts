@@ -81,9 +81,12 @@ test("creates a course for someone else, then clones it for another semester", a
   const leave = studentPage.getByRole("button", { name: `Salir de ${name} (2027-2)` });
   await leave.click();
   await studentPage.getByRole("dialog").getByRole("button", { name: "Salir del curso" }).click();
+  await expect(studentPage.getByRole("dialog")).toHaveCount(0);
   await expect(leave).toHaveCount(0);
-  const mine = await (await request.get(`${USERS_API}/courses`, { headers: student.headers })).json();
-  expect(mine.find((c: { id: number }) => c.id === copy.id).enrolled).toBe(false);
+  await expect(async () => {
+    const mine = await (await request.get(`${USERS_API}/courses`, { headers: student.headers })).json();
+    expect(mine.find((c: { id: number }) => c.id === copy.id).enrolled).toBe(false);
+  }).toPass({ timeout: 10_000 });
   await teacherPage.close();
   await studentPage.close();
 });
@@ -106,4 +109,42 @@ test("keeps the addresses used in emails and by the old app", async ({ request }
   expect(await goesTo("/forgotPassword")).toMatch(/\/forgot-password$/);
   expect(await goesTo("/user/validateEmail?token=abc")).toMatch(/\/user\/validate-email\?token=abc$/);
   expect(await goesTo("/user/changePassword?token=abc")).toMatch(/\/user\/change-password\?token=abc$/);
+});
+
+test("the person in charge edits the course, changes a role and rejects a request", async ({ page, request }) => {
+  const admin = await headersOf(request, "admin");
+  const teacher = await headersOf(request, "teacher");
+  const users = await (await request.get(`${USERS_API}/users?query=teacher`, { headers: admin.headers })).json();
+  const course: Course = await (await request.post(`${USERS_API}/courses`, {
+    headers: admin.headers,
+    data: {
+      name: `Editable ${Date.now()}`, university: "FIUBA", subject_id: "1", semester: "2027-1", semester_start_date: "2027-03-01",
+      semester_end_date: "2027-07-01", course_admin_user_id: users.find((u: { username: string }) => u.username === "teacher").id,
+    },
+  })).json();
+  for (const name of ["student4", "student5"]) {
+    await request.post(`${USERS_API}/courses/${course.id}/enroll`, { headers: (await headersOf(request, name)).headers });
+  }
+  await injectToken(page, teacher.token);
+
+  await page.goto(`/courses/${course.id}/students`);
+  await page.getByRole("row", { name: /student 5/i }).getByRole("button", { name: "Rechazar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Rechazar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // it hides the page from the checks below
+  await expect(page.getByRole("row", { name: /student 5/i })).toHaveCount(0);
+  await page.getByRole("row", { name: /student 4/i }).getByRole("button", { name: "Aceptar" }).click();
+  await page.getByRole("row", { name: /student 4/i }).getByRole("combobox").selectOption({ label: "Docente" });
+  await expect(async () => {
+    const people = await (await request.get(`${USERS_API}/courses/${course.id}/users`, { headers: teacher.headers })).json();
+    expect(people.map((p: { username: string; role: string; accepted: boolean }) => [p.username, p.role, p.accepted]).sort()).toEqual([
+      ["student4", "course_admin", true], ["teacher", "course_admin", true],
+    ]);
+  }).toPass();
+
+  await page.goto(`/courses/${course.id}/edit`);
+  await page.getByLabel("Descripción").fill("Punteros y memoria");
+  await page.getByRole("button", { name: /guardar/i }).click();
+  await expect(page.getByText("Guardado")).toBeVisible();
+  const saved = await (await request.get(`${USERS_API}/courses/${course.id}`, { headers: teacher.headers })).json();
+  expect(saved.description).toBe("Punteros y memoria");
 });
