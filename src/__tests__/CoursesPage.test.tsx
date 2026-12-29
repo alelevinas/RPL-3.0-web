@@ -43,7 +43,9 @@ describe("CoursesPage", () => {
     vi.mocked(coursesService.enroll).mockResolvedValue({});
     await renderWith(course(false, false));
     await userEvent.click(screen.getByRole("button", { name: "Inscribirse" }));
-    expect(await screen.findByText("Esperando aprobación")).toBeInTheDocument();
+    const pending = await screen.findByRole("region", { name: "Pendientes de aprobación" });
+    expect(within(pending).getByText("Esperando aprobación")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Otros cursos" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Abrir" })).not.toBeInTheDocument();
   });
 

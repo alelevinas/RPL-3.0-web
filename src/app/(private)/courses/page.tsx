@@ -11,7 +11,7 @@ import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import * as coursesService from "@/services/coursesService";
-import { canOpenCourse, visibleCourses } from "@/utils/courses";
+import { canOpenCourse, courseSections } from "@/utils/courses";
 import type { Course } from "@/types";
 import CustomSnackbar from "@/components/CustomSnackbar";
 
@@ -218,9 +218,9 @@ export default function CoursesPage() {
     ]).then(([all, enrolled]) => {
       const enrolledIds = new Set(enrolled.map((c: Course) => c.id));
       const merged = all.map((c: Course) => ({ ...c, enrolled: enrolledIds.has(c.id) }));
-      setCourses(visibleCourses(merged, isAdmin));
+      setCourses(merged);
     }).finally(() => setLoading(false));
-  }, [profile, isAdmin]);
+  }, [profile]);
 
   const handleEnroll = useCallback(async (courseId: number) => {
     try {
@@ -237,9 +237,7 @@ export default function CoursesPage() {
     setLeaving(null);
     try {
       await coursesService.unenroll(id);
-      setCourses((prev) => visibleCourses(
-        prev.map((c) => (c.id === id ? { ...c, enrolled: false, accepted: false } : c)), isAdmin,
-      ));
+      setCourses((prev) => prev.map((c) => (c.id === id ? { ...c, enrolled: false, accepted: false } : c)));
     } catch {
       setError("Error al salir del curso");
     }
@@ -252,6 +250,8 @@ export default function CoursesPage() {
       </Box>
     );
   }
+
+  const sections = courseSections(courses, isAdmin);
 
   return (
     <Box>
@@ -266,7 +266,9 @@ export default function CoursesPage() {
           <Typography sx={{ fontSize: "14px", color: t.textMuted, mt: "4px" }}>
             {isAdmin
               ? "Gestioná tus cursos y actividades"
-              : "Inscribite a un curso para comenzar"}
+              : courses.some((c) => c.enrolled)
+                ? "Entrá a tus cursos o inscribite a otro"
+                : "Inscribite a un curso para comenzar"}
           </Typography>
         </Box>
 
@@ -296,28 +298,32 @@ export default function CoursesPage() {
         )}
       </Box>
 
-      {/* Grid */}
-      {courses.length > 0 ? (
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(310px, 1fr))",
-            gap: "16px",
-          }}
-        >
-          {courses.map((course) => (
-            <CourseCard
-              key={course.id}
-              course={course}
-              isAdmin={isAdmin}
-              onOpen={() => router.push(`/courses/${course.id}/dashboard`)}
-              onEnroll={() => handleEnroll(course.id)}
-              onLeave={() => setLeaving(course)}
-              t={t}
-            />
-          ))}
+      {sections.length > 0 ? sections.map((section) => (
+        <Box component="section" key={section.title} aria-label={section.title} sx={{ mb: "32px" }}>
+          <Typography component="h2" sx={{ fontSize: "17px", fontWeight: 700, color: t.text, mb: "12px" }}>
+            {section.title}
+          </Typography>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(310px, 1fr))",
+              gap: "16px",
+            }}
+          >
+            {section.courses.map((course) => (
+              <CourseCard
+                key={course.id}
+                course={course}
+                isAdmin={isAdmin}
+                onOpen={() => router.push(`/courses/${course.id}/dashboard`)}
+                onEnroll={() => handleEnroll(course.id)}
+                onLeave={() => setLeaving(course)}
+                t={t}
+              />
+            ))}
+          </Box>
         </Box>
-      ) : (
+      )) : (
         <Box sx={{ textAlign: "center", py: 8 }}>
           <Typography sx={{ fontSize: "15px", color: t.textMuted }}>
             No hay cursos disponibles.
