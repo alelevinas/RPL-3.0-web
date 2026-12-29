@@ -181,9 +181,9 @@ export default function SolveActivityPage() {
       setActivity(act);
       setSubmissions(subs);
       if (subs.length > 0) setSelectedSub(subs[0]);
-      return activitiesService.getStartingFilesForStudent(courseId, act.starting_rplfile_id);
-    }).then((raw) => {
-      const { files, filesMetadata } = activitiesService.parseStartingFiles(raw);
+      return activitiesService.getStartingFilesForStudent(courseId, act.starting_rplfile_id)
+        .then((raw) => activitiesService.parseStudentFiles(act, raw));
+    }).then(({ files, filesMetadata }) => {
       setFiles(files);
       savedFiles.current = files;
       setFilesMetadata(filesMetadata);

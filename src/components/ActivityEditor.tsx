@@ -17,7 +17,7 @@ import remarkGfm from "remark-gfm";
 import { markdownTableSx } from "@/theme/markdown";
 import {
   languageOptions, toVersionedLanguage, getFileExtension,
-  getMonacoLanguage, getTestCodeForLanguage,
+  getMainFile, getMonacoLanguage, getTestCodeForLanguage,
 } from "@/utils/constants";
 import { FILE_DISPLAY_MODE, type FileDisplayMode, type Category, type Activity, type IOTest } from "@/types";
 import CustomSnackbar from "@/components/CustomSnackbar";
@@ -323,7 +323,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   const [creatingCat, setCreatingCat] = useState(false);
 
   // Files & permissions
-  const [files, setFiles] = useState<Record<string, string>>({ [`main${getFileExtension("c_std11")}`]: "" });
+  const [files, setFiles] = useState<Record<string, string>>({ [getMainFile("c_std11")]: "" });
   const [startingFilesRaw, setStartingFilesRaw] = useState<Record<string, string>>({});
   const [permissions, setPermissions] = useState<Record<string, FileDisplayMode>>({});
 
@@ -382,18 +382,23 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
     if (editingName && nameInputRef.current) nameInputRef.current.focus();
   }, [editingName]);
 
-  // Language change: rename files to match new extension
+  const renameFiles = (newName: (name: string) => string) => {
+    const rename = <T,>(prev: Record<string, T>) =>
+      Object.fromEntries(Object.entries(prev).map(([fname, value]) => [newName(fname), value]));
+    setFiles(rename);
+    setPermissions(rename);
+  };
+
+  // Language change: rename files to match the new language, and swap the untouched test template
   const handleLanguageChange = (lang: string) => {
     const oldExt = getFileExtension(form.language);
     const newExt = getFileExtension(lang);
     setForm((p) => ({ ...p, language: lang }));
-    setFiles((prev) => {
-      const renamed: Record<string, string> = {};
-      for (const [fname, content] of Object.entries(prev)) {
-        renamed[fname.endsWith(oldExt) ? fname.slice(0, -oldExt.length) + newExt : fname] = content;
-      }
-      return renamed;
+    renameFiles((fname) => {
+      if (fname === getMainFile(form.language)) return getMainFile(lang);
+      return fname.endsWith(oldExt) ? fname.slice(0, -oldExt.length) + newExt : fname;
     });
+    setUnitTestCode((prev) => (prev === getTestCodeForLanguage(form.language) ? getTestCodeForLanguage(lang) : prev));
   };
 
   const saveUnitTests = async (id: number) => {
@@ -858,6 +863,18 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                 />
               ) : (
                 <Box sx={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {form.language.startsWith("rust") && !("lib.rs" in files) && (
+                    <Box sx={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", background: t.amberBg, borderRadius: "8px", padding: "10px 14px" }}>
+                      <Typography sx={{ fontSize: "13px", color: t.text, flex: 1, minWidth: "240px" }}>
+                        Los unit tests de Rust prueban el código de <b>lib.rs</b>, y esta actividad no tiene ese archivo. Sin él, ninguna entrega va a compilar.
+                      </Typography>
+                      {"main.rs" in files && (
+                        <Button size="small" onClick={() => renameFiles((fname) => (fname === "main.rs" ? "lib.rs" : fname))}>
+                          Renombrar main.rs a lib.rs
+                        </Button>
+                      )}
+                    </Box>
+                  )}
                   <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
                     <Box
                       component="button"
