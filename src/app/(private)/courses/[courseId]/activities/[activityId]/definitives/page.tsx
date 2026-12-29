@@ -20,7 +20,7 @@ export default function DefinitivesPage() {
   const t = isDark ? darkTokens : lightTokens;
 
   const [activity, setActivity] = useState<Activity | null>(null);
-  const [solutions, setSolutions] = useState<Record<string, string>[]>([]);
+  const [solutions, setSolutions] = useState<submissionsService.DefinitiveSolution[]>([]);
   const [selected, setSelected] = useState(0);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState("");
@@ -69,7 +69,7 @@ export default function DefinitivesPage() {
             aria-label="Soluciones"
             sx={{ display: "flex", flexDirection: { xs: "row", md: "column" }, gap: "4px", overflow: "auto", maxHeight: { md: "65vh" } }}
           >
-            {solutions.map((_, i) => (
+            {solutions.map(({ mine }, i) => (
               <Box
                 key={i}
                 component="button"
@@ -82,11 +82,11 @@ export default function DefinitivesPage() {
                   "&:hover": { background: i === selected ? t.blueBg : t.surface2 },
                 }}
               >
-                Solución {i + 1}
+                {mine ? "Mi solución" : `Solución ${i + 1 - solutions.filter((s) => s.mine).length}`}
               </Box>
             ))}
           </Box>
-          <MultipleTabsEditor key={selected} files={solutions[selected]} language={activity.language} readOnly height="60vh" />
+          <MultipleTabsEditor key={selected} files={solutions[selected].files} language={activity.language} readOnly height="60vh" />
         </Box>
       )}
     </Box>

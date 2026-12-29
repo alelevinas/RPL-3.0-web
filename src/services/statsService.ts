@@ -6,6 +6,7 @@ export type SubmissionStats = {
   submissions_with_build_errors: number;
   submissions_with_failures: number;
   submissions_with_runtime_errors: number;
+  avg_submissions_by_student?: number | null;
   total_submitters?: number;
   total_submitters_with_at_least_one_successful_submission?: number;
 };

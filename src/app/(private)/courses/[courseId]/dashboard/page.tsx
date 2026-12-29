@@ -7,6 +7,7 @@ import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { hasPermission } from "@/utils/permissions";
+import { calendarGrid } from "@/utils/calendar";
 import * as statsService from "@/services/statsService";
 import type { ActivityStats, StudentStats, SubmissionStats } from "@/services/statsService";
 import SubmissionStatsTable from "@/components/SubmissionStatsTable";
@@ -251,39 +252,6 @@ function StudentDashboard({ courseId, currentUserId, t }: { courseId: number; cu
 
 const CELL = 12;
 const GAP = 3;
-
-function calendarGrid(values: { date: string; count: number }[]): { weeks: (null | { date: string; count: number })[][]; monthLabels: { label: string; col: number }[] } {
-  const countMap = new Map(values.map((v) => [v.date, v.count]));
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const totalWeeks = 26;
-  // Whole weeks, from Sunday: the last column is the current week.
-  const startDay = new Date(today);
-  startDay.setDate(today.getDate() - today.getDay() - (totalWeeks - 1) * 7);
-
-  const weeks: (null | { date: string; count: number })[][] = [];
-  const monthLabels: { label: string; col: number }[] = [];
-  const seenMonths = new Set<string>();
-  const cursor = new Date(startDay);
-
-  for (let w = 0; w < totalWeeks; w++) {
-    const week: (null | { date: string; count: number })[] = [];
-    for (let d = 0; d < 7; d++) {
-      const dateStr = [cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-      const isInRange = cursor <= today;
-      week.push(isInRange ? { date: dateStr, count: countMap.get(dateStr) ?? 0 } : null);
-      const monthKey = `${cursor.getFullYear()}-${cursor.getMonth()}`;
-      if (isInRange && !seenMonths.has(monthKey)) {
-        seenMonths.add(monthKey);
-        monthLabels.push({ label: cursor.toLocaleString("es", { month: "short" }), col: w });
-      }
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    weeks.push(week);
-  }
-
-  return { weeks, monthLabels };
-}
 
 function intensityColor(count: number, t: typeof lightTokens): string {
   if (!count) return t.border;

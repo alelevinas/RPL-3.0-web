@@ -89,7 +89,9 @@ test("a student marks a definitive solution and then sees the others'", async ({
   await others.click();
   await expect(page.getByRole("navigation", { name: "Soluciones" }).getByRole("button")).toHaveCount(2);
   const code = page.locator(".view-lines");
-  await expect(code).toContainText("beto", { timeout: 30_000 });
-  await page.getByRole("button", { name: "Solución 2" }).click();
-  await expect(code).toContainText("ana");
+  // Beto marked first, and still Ana sees her own first.
+  await expect(page.getByRole("navigation", { name: "Soluciones" }).getByRole("button").first()).toHaveText("Mi solución");
+  await expect(code).toContainText("ana", { timeout: 30_000 });
+  await page.getByRole("button", { name: "Solución 1" }).click();
+  await expect(code).toContainText("beto");
 });

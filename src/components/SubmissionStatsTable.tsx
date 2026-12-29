@@ -62,6 +62,9 @@ export default function SubmissionStatsTable({ courseId, initialDate = "" }: { c
       .sort((a, b) => b.stats.total_submissions - a.stats.total_submissions || a.name.localeCompare(b.name, "es"));
   }, [result, search, courseId]);
 
+  const average = (stats: { avg_submissions_by_student?: number | null }) => stats.avg_submissions_by_student ?? 0;
+  const maxAverage = Math.max(...rows.map((r) => average(r.stats)), 1);
+
   const fieldSx = {
     fontSize: "13px", fontFamily: "inherit", color: t.text, background: t.surface, border: `1px solid ${t.border}`,
     borderRadius: "7px", padding: "7px 10px", minWidth: 0, maxWidth: 240, "&:focus": { borderColor: t.blue },
@@ -130,6 +133,7 @@ export default function SubmissionStatsTable({ courseId, initialDate = "" }: { c
               <tr>
                 <Box component="th" sx={headSx}>{result.by === "student" ? "Alumno" : "Actividad"}</Box>
                 {result.by === "activity" && <Box component="th" sx={{ ...headSx, textAlign: "right" }}>La resolvieron</Box>}
+                {result.by === "activity" && <Box component="th" title="Entregas de cada alumno que la intentó, en promedio" sx={headSx}>Promedio por alumno</Box>}
                 {columns.map(({ label }) => <Box component="th" key={label} sx={{ ...headSx, textAlign: "right" }}>{label}</Box>)}
               </tr>
             </thead>
@@ -141,6 +145,18 @@ export default function SubmissionStatsTable({ courseId, initialDate = "" }: { c
                     <Typography component="span" sx={{ fontSize: "12px", color: t.textMuted, ml: "8px" }}>{r.detail}</Typography>
                   </Box>
                   {result.by === "activity" && <Box component="td" sx={{ ...cellSx, textAlign: "right" }}>{r.solvers}</Box>}
+                  {result.by === "activity" && (
+                    <Box component="td" sx={cellSx}>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <Box component="span" sx={{ width: "32px", textAlign: "right", color: average(r.stats) ? t.text : t.textSoft }}>
+                          {average(r.stats).toLocaleString("es", { maximumFractionDigits: 1 })}
+                        </Box>
+                        <Box aria-hidden sx={{ width: "90px", height: 7, borderRadius: 4, background: t.surface2, overflow: "hidden" }}>
+                          <Box sx={{ height: "100%", background: t.blue, width: `${(average(r.stats) / maxAverage) * 100}%` }} />
+                        </Box>
+                      </Box>
+                    </Box>
+                  )}
                   {columns.map(({ of }) => (
                     <Box component="td" key={of} sx={{ ...cellSx, textAlign: "right", color: r.stats[of] ? t.text : t.textSoft }}>{r.stats[of]}</Box>
                   ))}

@@ -102,15 +102,20 @@ export function watchStatus(
 
 /** The definitive solutions of an activity, without their authors. Refused (403) for a student who has
  * not marked their own. */
-export const getFinalSolutions = async (courseId: number, activityId: number): Promise<Record<string, string>[]> => {
-  const { submission_rplfile_ids: ids } = await request<{ submission_rplfile_ids: number[] }>({
+export type DefinitiveSolution = { files: Record<string, string>; mine: boolean };
+
+/** The user's own come first. */
+export const getFinalSolutions = async (courseId: number, activityId: number): Promise<DefinitiveSolution[]> => {
+  const { submission_rplfile_ids: ids, own_submission_rplfile_ids: ownIds = [] } = await request<{
+    submission_rplfile_ids: number[]; own_submission_rplfile_ids?: number[];
+  }>({
     url: `${BASE}/courses/${courseId}/activities/${activityId}/allFinalSubmissions`, method: "GET",
   });
   if (ids.length === 0) return [];
   const raw = await request<Record<string, string>[]>({
     url: `${BASE}/courses/${courseId}/extractedRPLFilesForStudent/${ids.join(",")}`, method: "GET",
   });
-  return raw.map((files) => parseStartingFiles(files).files);
+  return raw.map((files, i) => ({ files: parseStartingFiles(files).files, mine: ownIds.includes(ids[i]) }));
 };
 
 export const markAsFinal = (courseId: number, activityId: number, submissionId: number) =>

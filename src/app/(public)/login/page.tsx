@@ -83,6 +83,7 @@ function LoginContent() {
   const [error, setError] = useState("");
   const [sessionExpired, setSessionExpired] = useState(false);
   const [emailNotValidated, setEmailNotValidated] = useState(false);
+  const [emailResent, setEmailResent] = useState(false);
   const [loading, setLoading] = useState(false);
   const state = useAppState();
   const router = useRouter();
@@ -102,6 +103,7 @@ function LoginContent() {
     e.preventDefault();
     setError("");
     setEmailNotValidated(false);
+    setEmailResent(false);
     setLoading(true);
     try {
       const response = await authService.login({ username, password });
@@ -114,7 +116,7 @@ function LoginContent() {
       const apiErr = err as { status?: number; err?: { detail?: string } };
       if (apiErr?.err?.detail === "Email not validated") {
         setEmailNotValidated(true);
-      } else if (apiErr?.status === 401) {
+      } else if (apiErr?.status === 401 || apiErr?.status === 404) {
         setError("Usuario o contraseña incorrectos");
       } else {
         setError(apiErr?.err?.detail || "Usuario o contraseña incorrectos");
@@ -128,6 +130,7 @@ function LoginContent() {
     try {
       await authService.resendEmailToken(username);
       setEmailNotValidated(false);
+      setEmailResent(true);
       setError("");
     } catch {
       setError("Error al reenviar el correo de validación");
@@ -174,6 +177,12 @@ function LoginContent() {
             }
           >
             Primero debés validar tu correo electrónico.
+          </Alert>
+        )}
+
+        {emailResent && (
+          <Alert severity="success" sx={{ mb: 2, borderRadius: "8px" }}>
+            Te enviamos otro correo de validación. Si no lo ves, revisá la carpeta de spam.
           </Alert>
         )}
 
