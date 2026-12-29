@@ -165,15 +165,24 @@ test.describe("Solver page", () => {
     await page.goto(`/courses/${courseId}/activities/${activityId}`);
     await expect(page.getByRole("button", { name: /entregar/i })).toBeVisible();
 
+    // Hold the result stream: a fast real runner could finish before the checks below.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**/submissions/*/stream", async (route) => {
+      await held;
+      await route.continue();
+    });
+
     // Click submit without simulating the runner — button should go disabled
     await page.getByRole("button", { name: /entregar/i }).click();
 
     // The student is told it was sent, without opening another tab
     await expect(page.getByRole("status")).toContainText(/entrega enviada|ejecutando las pruebas/i);
 
-    // While the SSE stream is open (no runner → keeps ENQUEUED), button is disabled
+    // Until there is a result, the button is disabled
     await expect(page.getByRole("button", { name: /entregar/i })).toBeDisabled({
       timeout: 5_000,
     });
+    release();
   });
 });

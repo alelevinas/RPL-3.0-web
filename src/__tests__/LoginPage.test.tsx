@@ -6,6 +6,7 @@ import { trackEvent } from "@/lib/analytics";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => "/login",
   useSearchParams: () => ({ get: () => null }),
 }));
 

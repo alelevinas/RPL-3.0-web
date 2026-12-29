@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Box, IconButton, Avatar, Menu, MenuItem, Divider, Typography } from "@mui/material";
+import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import MenuIcon from "@mui/icons-material/Menu";
 import Brightness4Icon from "@mui/icons-material/Brightness4";
 import Brightness7Icon from "@mui/icons-material/Brightness7";
@@ -14,7 +15,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import * as submissionsService from "@/services/submissionsService";
 import CustomSnackbar from "@/components/CustomSnackbar";
-import FeedbackButton from "@/components/FeedbackButton";
+import FeedbackLink from "@/components/FeedbackLink";
 
 type Props = {
   onMenuClick?: () => void;
@@ -125,7 +126,17 @@ export default function TopBar({ onMenuClick, showMenu = false }: Props) {
 
         <Box sx={{ flex: 1 }} />
 
-        {isLoggedIn && <FeedbackButton />}
+        <FeedbackLink
+          aria-label="Enviar comentarios"
+          sx={{
+            display: "flex", alignItems: "center", gap: "6px", px: "8px", py: "6px", borderRadius: "7px",
+            fontSize: "13px", fontWeight: 500, color: t.textMuted, textDecoration: "none",
+            "&:hover": { background: t.surface2 },
+          }}
+        >
+          <ChatBubbleOutlineIcon sx={{ fontSize: 18 }} />
+          <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Comentarios</Box>
+        </FeedbackLink>
 
         {/* Admin reprocess button */}
         {isAdmin && (

@@ -32,6 +32,7 @@ Environment variables can be set in `.env.local`:
 
 - `NEXT_PUBLIC_USERS_API_BASE_URL`: URL of the Users API (default: http://localhost:8000/api/v3).
 - `NEXT_PUBLIC_ACTIVITIES_API_BASE_URL`: URL of the Activities API (default: http://localhost:8001/api/v3).
+- `NEXT_PUBLIC_FEEDBACK_FORM_URL`: pre-filled link of the feedback Google Form, with `{page}` and `{user}` as the answers to replace. Without it the feedback links are hidden.
 
 ## Testing
 
