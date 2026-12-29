@@ -40,6 +40,7 @@ RPL-3.0-web/
 │   ├── theme/                     # MUI v7 theme + dark mode toggle
 │   ├── types/                     # TypeScript type definitions
 │   └── utils/                     # Constants, validators, messages
+├── e2e/                           # Playwright browser tests
 ├── public/                        # Static assets
 └── .env.local                     # API URLs (NEXT_PUBLIC_* vars)
 ```
@@ -56,42 +57,56 @@ RPL-3.0-web/
 
 ## Running
 
+Create `.env.local` first, from `.env.local.example`. `next build` always reads `.env.production`, and
+only `.env.local` overrides it.
+
 ```bash
 npm install
-npm run dev        # Dev server on port 8088 (custom server.js)
-npm run build      # Production build
-npm run lint       # ESLint
-npm test           # Vitest (single run)
-npm run test:watch # Vitest (watch mode)
+npm run dev                                       # port 8088, compiles pages as you open them
+npm run build                                     # then, as in production:
+NODE_ENV=production PORT=8088 node server.js
+npm run lint
 ```
+
+The addresses of the APIs are fixed when building, so build again after changing them. `next build` can
+change `package-lock.json`; restore it before committing.
 
 ## Testing
 
-**Stack**: Vitest + React Testing Library + jsdom. Config in `vitest.config.ts`, setup in `src/__tests__/setup.ts`.
-
-Tests live in `src/__tests__/` and follow the pattern `ComponentName.test.tsx`.
-
 ```bash
-npm test                                          # Run all tests
-npx vitest run src/__tests__/CustomSnackbar.test.tsx  # Run one file
+npx tsc --noEmit
+npm test                                          # Vitest, 96 tests in December 2026
+npx vitest run src/__tests__/calendar.test.ts     # one file
+E2E_REAL_RUNNER=1 npx playwright test             # 26 browser tests, about 2 minutes
+npx playwright test teacher -g "unit tests"       # one of them
 ```
 
-### Test-first rule for bug fixes
+No workflow runs these on a pull request, so run them yourself and write the result in the PR.
 
-When a component or page fails at runtime, **always write a failing test first** before fixing the code:
+### Unit and component tests
 
-1. Write a test in `src/__tests__/` that reproduces the exact failure (e.g., passing the problematic input).
-2. Run it to confirm it fails with the same error.
-3. Fix the component.
-4. Run the test again to confirm it passes.
+Vitest, React Testing Library and jsdom, in `src/__tests__/`. For a bug, first write a test that fails
+because of it. Worth testing: anything that transforms API data, conditional rendering, and the
+functions in `src/utils/` and `src/lib/`.
 
-This applies to rendering errors, prop type mismatches, unhandled API response shapes, and any runtime crash in a component or page.
+### Browser tests
 
-### What to test
+Playwright, in `e2e/`. They need the app on port 8088, both APIs and test data with 8 students. The
+workspace repo's `e2e/README.md` explains how to start all that. Without `E2E_REAL_RUNNER=1` the tests
+answer in the runner's place, and need `E2E_RUNNER_API_KEY`.
 
-- Components that transform or display external data (API responses, error objects).
-- Components with conditional rendering logic.
-- Utility functions in `src/utils/` and `src/lib/`.
+- They share one database, so they run one at a time. Each test creates what it changes.
+- Test through the screen, then check through the API that it was really saved (`helpers/auth.ts`).
+- Select all in the code editor with `Control+A`, also on a Mac: the tests emulate Chrome on Windows.
+- Type code with `page.keyboard.insertText`. `keyboard.type` triggers automatic brackets and indentation.
+- The code editor is downloaded from a CDN the first time. Give it 30 seconds.
+- Prefer `getByRole` and `getByLabel`. Some older controls are plain text, so they need `getByText`; use a
+  real button when you touch one.
+
+### Before calling it done
+
+Open the page as each role it's for, in light and dark mode and at phone width, and look at it. Compare
+the numbers on screen with the database.
 
 ## Backend API Integration
 
@@ -115,8 +130,18 @@ NEXT_PUBLIC_ACTIVITIES_API_BASE_URL=http://localhost:8001/api/v3
 - `server.js` is a custom Node HTTP server that binds port 8088 immediately, then calls `app.prepare()`. This ensures readiness checks pass while Next.js compiles pages on demand.
 - Production build (`next build`) may fail with SIGBUS in memory-constrained environments (<4GB). Use `experimental.workerThreads: false` and `cpus: 1` in `next.config.mjs` to reduce memory usage.
 
-## Agent Tasks
+## Conventions
 
-- **Expand test coverage**: Add tests for components in `src/components/` and pages that handle API data.
-- **Accessibility**: Add ARIA labels, keyboard navigation, screen reader support.
-- **Error handling**: Add error boundaries and user-facing error messages for API failures.
+- The interface is in Rioplatense Spanish ("Ingresá", "Guardá"), also the errors: don't show the API's
+  English messages. Code, commits and PRs are in English.
+- Every action says how it ended: a message when it saved, an error when it didn't. Ask first before
+  anything that can't be undone.
+- Colors come from `src/theme/tokens.ts`, which has a light and a dark version of each.
+- Check permissions with `hasPermission` from `src/utils/permissions.ts`, not with role names.
+- The code for a submission's status is in `src/utils/submissionStatus.ts`. Use it, so every page says the
+  same.
+
+## Merging
+
+Merging into `main` of `reinvent-fiuba/RPL-3.0-web` deploys to production at once. Never merge without a
+maintainer's explicit OK. If a change needs a new API, the API goes first.
