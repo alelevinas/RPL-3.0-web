@@ -81,6 +81,8 @@ export const languageOptions = [
   { value: "rust_1.88.0", label: "Rust" },
 ];
 
+export const isKnownLanguage = (lang: string): boolean => languageOptions.some((o) => o.value === lang);
+
 export const toVersionedLanguage = (lang: string): string =>
   languageOptions.find((o) => o.value.startsWith(lang + "_") || o.value === lang)?.value ?? lang;
 

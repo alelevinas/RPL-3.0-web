@@ -54,6 +54,16 @@ describe("ActivityEditor", () => {
     await waitFor(() => expect(sent()[2]).toMatchObject({ description: "", compilation_flags: "" }));
   });
 
+  it("shows and keeps the language of an old activity that RPL no longer runs", async () => {
+    const user = await open({ language: "java" }, { "Main.java": "class Main {}" });
+    expect(screen.getByLabelText("Lenguaje")).toHaveValue("java");
+    expect(screen.getByRole("option", { name: "java (sin soporte)" })).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Puntos"));
+    await user.type(screen.getByLabelText("Puntos"), "7");
+    await save(user);
+    await waitFor(() => expect(sent()[2]).toMatchObject({ language: "java", points: 7 }));
+  });
+
   it("saves the test that was typed and not added", async () => {
     const user = await open();
     await user.click(screen.getByRole("button", { name: "Tests y corrección" }));

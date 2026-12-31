@@ -64,12 +64,12 @@ function ChangePasswordForm() {
               <Box sx={{ background: t.redBg, color: t.red, borderRadius: "8px", padding: "10px 14px", fontSize: "13px" }}>{error}</Box>
             )}
             <Box>
-              <Box component="label" sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>Nueva contraseña</Box>
-              <Box component="input" type="password" value={password} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)} required autoFocus onFocus={() => setFocusedField("password")} onBlur={() => setFocusedField(null)} sx={inputSx("password")} />
+              <Box component="label" htmlFor="new-password" sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>Nueva contraseña</Box>
+              <Box component="input" id="new-password" autoComplete="new-password" type="password" value={password} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)} required autoFocus onFocus={() => setFocusedField("password")} onBlur={() => setFocusedField(null)} sx={inputSx("password")} />
             </Box>
             <Box>
-              <Box component="label" sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>Confirmar contraseña</Box>
-              <Box component="input" type="password" value={confirm} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setConfirm(e.target.value)} required onFocus={() => setFocusedField("confirm")} onBlur={() => setFocusedField(null)} sx={inputSx("confirm")} />
+              <Box component="label" htmlFor="confirm-password" sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>Confirmar contraseña</Box>
+              <Box component="input" id="confirm-password" autoComplete="new-password" type="password" value={confirm} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setConfirm(e.target.value)} required onFocus={() => setFocusedField("confirm")} onBlur={() => setFocusedField(null)} sx={inputSx("confirm")} />
             </Box>
             <Box component="button" type="submit" disabled={loading} sx={{ width: "100%", padding: "11px 0", fontSize: "14px", fontWeight: 700, fontFamily: "inherit", background: loading ? t.surface2 : t.blue, color: loading ? t.textMuted : "#fff", border: "none", borderRadius: "9px", cursor: loading ? "default" : "pointer", transition: "background 0.12s, color 0.12s" }}>
               {loading ? "Guardando…" : "Guardar contraseña"}

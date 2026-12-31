@@ -130,7 +130,7 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
 
       {naming && (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", p: 1, bgcolor: "background.paper", flexShrink: 0 }}>
-          <TextField size="small" autoFocus sx={{ flex: "0 1 220px", minWidth: "140px" }} placeholder="Nombre del archivo" value={newFileName} error={nameTaken} helperText={nameTaken ? "Ya hay un archivo con ese nombre" : undefined} onChange={(e) => { setNewFileName(e.target.value); setNameTaken(false); }} onKeyDown={(e) => e.key === "Enter" && handleName()} />
+          <TextField size="small" autoFocus sx={{ flex: "0 1 220px", minWidth: "140px" }} placeholder="Nombre del archivo" slotProps={{ htmlInput: { "aria-label": "Nombre del archivo" } }} value={newFileName} error={nameTaken} helperText={nameTaken ? "Ya hay un archivo con ese nombre" : undefined} onChange={(e) => { setNewFileName(e.target.value); setNameTaken(false); }} onKeyDown={(e) => e.key === "Enter" && handleName()} />
           <Button size="small" onClick={handleName}>{naming.file ? "Renombrar" : "Agregar"}</Button>
           <Button size="small" color="inherit" onClick={() => setNaming(null)}>Cancelar</Button>
         </Stack>

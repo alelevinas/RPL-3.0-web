@@ -122,9 +122,10 @@ export default function ProfilePage() {
               {(profile.name as string)} {(profile.surname as string)}
             </Typography>
             <Typography sx={{ fontSize: "13px", color: t.textMuted, mb: "10px" }}>{(profile.email as string)}</Typography>
-            <Box component="label" sx={{ display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer", background: t.surface2, border: `1px solid ${t.border}`, borderRadius: "7px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, color: t.textMuted, "&:hover": { background: t.border } }}>
+            <Box component="label" sx={{ position: "relative", display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer", background: t.surface2, border: `1px solid ${t.border}`, borderRadius: "7px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, color: t.textMuted, "&:hover": { background: t.border }, "&:focus-within": { outline: `2px solid ${t.blue}` } }}>
               {uploading ? "Subiendo…" : "Cambiar foto"}
-              <Box component="input" type="file" accept="image/*" onChange={handleImageUpload} sx={{ display: "none" }} />
+              <Box component="input" type="file" accept="image/*" onChange={handleImageUpload}
+                sx={{ position: "absolute", width: "1px", height: "1px", opacity: 0, overflow: "hidden" }} />
             </Box>
           </Box>
         </Box>
@@ -137,17 +138,17 @@ export default function ProfilePage() {
         >
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
             <Box>
-              <Box sx={labelSx}>Nombre</Box>
-              <Box component="input" value={form.name} onChange={set("name")} sx={inputSx()} />
+              <Box component="label" htmlFor="profile-name" sx={labelSx}>Nombre</Box>
+              <Box component="input" id="profile-name" value={form.name} onChange={set("name")} sx={inputSx()} />
             </Box>
             <Box>
-              <Box sx={labelSx}>Apellido</Box>
-              <Box component="input" value={form.surname} onChange={set("surname")} sx={inputSx()} />
+              <Box component="label" htmlFor="profile-surname" sx={labelSx}>Apellido</Box>
+              <Box component="input" id="profile-surname" value={form.surname} onChange={set("surname")} sx={inputSx()} />
             </Box>
           </Box>
           <Box>
-            <Box sx={labelSx}>Padrón</Box>
-            <Box component="input" value={form.student_id} onChange={set("student_id")} sx={inputSx()} />
+            <Box component="label" htmlFor="profile-student_id" sx={labelSx}>Padrón</Box>
+            <Box component="input" id="profile-student_id" value={form.student_id} onChange={set("student_id")} sx={inputSx()} />
           </Box>
           <UniversitySelect
             university={form.university} onUniversity={(university) => setForm((p) => ({ ...p, university }))}
@@ -157,12 +158,12 @@ export default function ProfilePage() {
 
           <Box sx={{ borderTop: `1px solid ${t.border}`, pt: "14px", display: "flex", flexDirection: "column", gap: "10px" }}>
             <Box>
-              <Box sx={labelSx}>Email</Box>
-              <Box component="input" value={(profile.email as string) || ""} disabled sx={inputSx(true)} />
+              <Box component="label" htmlFor="profile-email" sx={labelSx}>Email</Box>
+              <Box component="input" id="profile-email" value={(profile.email as string) || ""} disabled sx={inputSx(true)} />
             </Box>
             <Box>
-              <Box sx={labelSx}>Usuario</Box>
-              <Box component="input" value={(profile.username as string) || ""} disabled sx={inputSx(true)} />
+              <Box component="label" htmlFor="profile-username" sx={labelSx}>Usuario</Box>
+              <Box component="input" id="profile-username" value={(profile.username as string) || ""} disabled sx={inputSx(true)} />
             </Box>
           </Box>
 

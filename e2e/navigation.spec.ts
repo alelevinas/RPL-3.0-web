@@ -54,3 +54,40 @@ test.describe("Navigation", () => {
     await expect(page).toHaveURL(/\/courses\/\d+\/activities\/\d+/);
   });
 });
+
+test.describe("Course menu on a phone", () => {
+  test.use({ viewport: { width: 390, height: 800 } });
+
+  test("closes when something is chosen or the page behind it is touched", async ({ page }) => {
+    await loginViaUI(page, "student1", "password123");
+    await page.getByRole("button", { name: /abrir/i }).first().click();
+    await expect(page).toHaveURL(/\/dashboard/);
+    const menu = page.getByRole("navigation", { name: "Menú del curso" });
+    await expect(menu).toBeHidden(); // so the keyboard doesn't reach it either
+
+    await openCourseSidebar(page);
+    await menu.getByRole("button", { name: /actividades/i }).click();
+    await expect(page).toHaveURL(/\/activities$/);
+    await expect(menu).toBeHidden();
+
+    await openCourseSidebar(page);
+    await expect(menu).toBeVisible();
+    await page.mouse.click(350, 500);
+    await expect(menu).toBeHidden();
+    await expect(page).toHaveURL(/\/activities$/);
+  });
+});
+
+test("every field of the forms has a label", async ({ page }) => {
+  const unlabelled = () => page.locator("input, select, textarea").evaluateAll((fields) =>
+    fields.filter((f) => !(f as HTMLInputElement).labels?.length && !f.getAttribute("aria-label")).map((f) => f.outerHTML.slice(0, 120)));
+  for (const path of ["/signup", "/forgot-password", "/user/change-password?token=x"]) {
+    await page.goto(path);
+    await expect(page.locator("form input").first()).toBeVisible();
+    expect(await unlabelled(), path).toEqual([]);
+  }
+  await loginViaUI(page, "student1", "password123");
+  await page.goto("/profile");
+  await expect(page.getByLabel("Apellido")).toBeVisible();
+  expect(await unlabelled()).toEqual([]);
+});

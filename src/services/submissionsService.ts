@@ -161,7 +161,8 @@ export const getFinalSolutions = async (courseId: number, activityId: number): P
   const raw = await request<Record<string, string>[]>({
     url: `${BASE}/courses/${courseId}/extractedRPLFilesForStudent/${ids.join(",")}`, method: "GET",
   });
-  return raw.map((files, i) => ({ files: parseStartingFiles(files).files, mine: ownIds.includes(ids[i]) }));
+  return raw.map((files, i) => ({ files: parseStartingFiles(files).files, mine: ownIds.includes(ids[i]) }))
+    .sort((a, b) => Number(b.mine) - Number(a.mine));
 };
 
 export const markAsFinal = (courseId: number, activityId: number, submissionId: number) =>

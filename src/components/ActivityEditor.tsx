@@ -18,7 +18,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { markdownTableSx } from "@/theme/markdown";
 import {
-  languageOptions, toVersionedLanguage, getFileExtension,
+  languageOptions, isKnownLanguage, toVersionedLanguage, getFileExtension,
   getMainFile, getMonacoLanguage, getTestCodeForLanguage,
 } from "@/utils/constants";
 import { FILE_DISPLAY_MODE, type FileDisplayMode, type Category, type Activity, type IOTest } from "@/types";
@@ -685,6 +685,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
             onBlur={() => setEditingName(false)}
             onKeyDown={(e: React.KeyboardEvent) => { if (e.key === "Enter") setEditingName(false); }}
             placeholder="Nombre de la actividad"
+            aria-label="Nombre de la actividad"
             sx={{
               fontSize: "14px", fontWeight: 700, color: t.text, fontFamily: "inherit",
               background: t.surface2, border: `1.5px solid ${t.blue}`,
@@ -778,22 +779,26 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
 
               {/* Language */}
               <Box>
-                <Box sx={labelSx}>Lenguaje</Box>
+                <Box component="label" htmlFor="activity-language" sx={{ ...labelSx, display: "block" }}>Lenguaje</Box>
                 <Box
                   component="select"
+                  id="activity-language"
                   value={form.language}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleLanguageChange(e.target.value)}
                   sx={{ ...inputSx, cursor: "pointer", padding: "5px 28px 5px 10px" }}
                 >
+                  {/* Old activities can have one that RPL no longer runs. */}
+                  {!isKnownLanguage(form.language) && <option value={form.language}>{form.language} (sin soporte)</option>}
                   {languageOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </Box>
               </Box>
 
               {/* Points */}
               <Box>
-                <Box sx={labelSx}>Puntos</Box>
+                <Box component="label" htmlFor="activity-points" sx={{ ...labelSx, display: "block" }}>Puntos</Box>
                 <Box
                   component="input"
+                  id="activity-points"
                   type="number"
                   value={form.points}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, points: Number(e.target.value) }))}
@@ -856,6 +861,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                 value={form.description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setForm((p) => ({ ...p, description: e.target.value }))}
                 placeholder="Enunciado del problema en Markdown…"
+                aria-label="Enunciado"
                 sx={{
                   width: "100%", height: "100%", padding: "20px",
                   fontSize: "14px", fontFamily: "var(--font-jetbrains-mono, monospace)",

@@ -24,10 +24,13 @@ type NavItem = {
 type Props = {
   open: boolean;
   permissions?: string[];
+  /** Called when something in the menu is chosen. */
+  onNavigate?: () => void;
 };
 
-export default function SideBar({ open, permissions = [] }: Props) {
-  const push = useGuardedPush();
+export default function SideBar({ open, permissions = [], onNavigate }: Props) {
+  const guardedPush = useGuardedPush();
+  const push = (path: string) => { onNavigate?.(); guardedPush(path); };
   const params = useParams();
   const pathname = usePathname();
   const { isDark } = useThemeMode();
@@ -80,7 +83,9 @@ export default function SideBar({ open, permissions = [] }: Props) {
         borderRight: `1px solid ${t.border}`,
         zIndex: 90,
         overflowY: "auto",
-        transition: "left 0.22s cubic-bezier(0.4,0,0.2,1)",
+        // Closed, it can't be reached with the keyboard either.
+        visibility: open ? "visible" : "hidden",
+        transition: "left 0.22s cubic-bezier(0.4,0,0.2,1), visibility 0.22s",
         display: "flex",
         flexDirection: "column",
         pt: "12px",
