@@ -26,4 +26,20 @@ describe("files for the deploy", () => {
   it("include next.config.mjs in the image, which the server also reads when it starts", () => {
     expect(read("Dockerfile").split("# Stage 2")[1]).toContain("next.config.mjs");
   });
+
+  it("pass the Cloudinary upload preset to the build, which writes it in the pages", () => {
+    const name = "NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET";
+    expect(read("src/services/cloudinaryService.ts")).toContain(name);
+    expect(workflow).toContain(`--build-arg ${name}=`);
+    expect(read("Dockerfile").split("# Stage 2")[0]).toMatch(new RegExp(`ARG ${name}[\\s\\S]*ENV ${name}[\\s\\S]*npm run build`));
+    expect(read(".env.production")).toMatch(/^NEXT_PUBLIC_CLOUDINARY_URL=https:/m);
+  });
+
+  it("give the load balancer the same patience as the server", () => {
+    const seconds = Number(find(read("kubernetes/services/backend-config.yaml"), /timeoutSec: (\d+)/));
+    const proxy = Number(find(read("next.config.mjs"), /proxyTimeout: ([\d_]+)/)?.replace("_", ""));
+    expect(proxy).toBe(seconds * 1000);
+    expect(read("kubernetes/kustomization.yml")).toContain("services/backend-config.yaml");
+    expect(find(read("kubernetes/services/web.yaml"), /backend-config: '\{"default": "(\w+)"\}'/)).toBe("webapp");
+  });
 });

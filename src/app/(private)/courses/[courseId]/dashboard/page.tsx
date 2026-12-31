@@ -12,6 +12,7 @@ import * as statsService from "@/services/statsService";
 import type { ActivityStats, StudentStats, SubmissionStats } from "@/services/statsService";
 import SubmissionStatsTable from "@/components/SubmissionStatsTable";
 import * as coursesService from "@/services/coursesService";
+import LoadError from "@/components/LoadError";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -44,14 +45,19 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 function ScoreboardList({ courseId, currentUserId, t }: { courseId: number; currentUserId?: number; t: typeof lightTokens }) {
   const [rows, setRows] = useState<ScoreboardRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     coursesService.getScoreboard(courseId)
       .then((r) => setRows(r as ScoreboardRow[]))
-      .catch(console.error)
+      .catch(setError)
       .finally(() => setLoading(false));
-  }, [courseId]);
+  }, [courseId, attempt]);
 
+  if (error) return <LoadError what="el ranking" error={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
   return (
@@ -208,14 +214,19 @@ function StudentDashboard({ courseId, currentUserId, t }: { courseId: number; cu
   const [actStats, setActStats] = useState<Record<string, number> | null>(null);
   const [subStats, setSubStats] = useState<SubmissionStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     Promise.all([statsService.getMyActivitiesStats(courseId), statsService.getMySubmissionsStats(courseId)])
       .then(([a, s]) => { setActStats(a as Record<string, number>); setSubStats(s as SubmissionStats); })
-      .catch(console.error)
+      .catch(setError)
       .finally(() => setLoading(false));
-  }, [courseId]);
+  }, [courseId, attempt]);
 
+  if (error) return <LoadError what="el resumen de tus entregas" error={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
   const solved = actStats?.amount_of_activities_solved ?? 0;
@@ -313,17 +324,22 @@ function CalendarioTab({ courseId, onDay, t }: { courseId: number; onDay: (date:
   const [heatmapData, setHeatmapData] = useState<{ date: string; count: number }[]>([]);
   const [topStudents, setTopStudents] = useState<StudentStats[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     Promise.all([
       statsService.getSubmissionStatsByDate(courseId),
       statsService.getSubmissionStatsByStudent(courseId),
     ]).then(([byDate, byStudent]) => {
       setHeatmapData(byDate.map((x) => ({ date: x.date, count: x.total_submissions })));
       setTopStudents(byStudent.filter((s) => s.total_submissions > 0).sort((a, b) => b.total_submissions - a.total_submissions).slice(0, 5));
-    }).catch(console.error).finally(() => setLoading(false));
-  }, [courseId]);
+    }).catch(setError).finally(() => setLoading(false));
+  }, [courseId, attempt]);
 
+  if (error) return <LoadError what="el calendario" error={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
   const maxSubs = topStudents[0]?.total_submissions ?? 1;
@@ -364,17 +380,22 @@ function InsightsTab({ courseId, t }: { courseId: number; t: typeof lightTokens 
   const [actStats, setActStats] = useState<ActivityStats[] | null>(null);
   const [studentStats, setStudentStats] = useState<StudentStats[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     Promise.all([
       statsService.getSubmissionStatsByActivity(courseId),
       statsService.getSubmissionStatsByStudent(courseId),
     ]).then(([a, s]) => {
       setActStats(a.sort((x, y) => y.total_submissions - x.total_submissions));
       setStudentStats(s);
-    }).catch(console.error).finally(() => setLoading(false));
-  }, [courseId]);
+    }).catch(setError).finally(() => setLoading(false));
+  }, [courseId, attempt]);
 
+  if (error) return <LoadError what="el resumen de entregas" error={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
   const top5 = actStats?.slice(0, 5) ?? [];

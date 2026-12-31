@@ -15,6 +15,7 @@ import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { useAppState } from "@/lib/state";
 import { useRouter } from "next/navigation";
+import { mayLeave, useGuardedPush } from "@/lib/unsavedChanges";
 import Image from "next/image";
 import * as submissionsService from "@/services/submissionsService";
 import CustomSnackbar from "@/components/CustomSnackbar";
@@ -43,6 +44,7 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
   const { isDark, toggle } = useThemeMode();
   const state = useAppState();
   const router = useRouter();
+  const push = useGuardedPush();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [reprocessing, setReprocessing] = useState(false);
   const [reprocessMsg, setReprocessMsg] = useState("");
@@ -68,10 +70,11 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
   const menuItemSx = { gap: 1.5, color: t.text, fontSize: "14px", py: 1.5 };
   const goTo = (path: string) => {
     setAnchorEl(null);
-    router.push(path);
+    push(path);
   };
 
   const handleLogout = () => {
+    if (!mayLeave()) return;
     state.invalidate();
     router.push("/login");
     setAnchorEl(null);
@@ -110,11 +113,11 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
         )}
 
         <Box
-          onClick={() => router.push(isLoggedIn ? "/courses" : "/login")}
+          onClick={() => push(isLoggedIn ? "/courses" : "/login")}
           sx={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === "Enter" && router.push(isLoggedIn ? "/courses" : "/login")}
+          onKeyDown={(e) => e.key === "Enter" && push(isLoggedIn ? "/courses" : "/login")}
           aria-label="Ir a los cursos"
         >
           <Image

@@ -7,7 +7,8 @@ import ListIcon from "@mui/icons-material/List";
 import PeopleIcon from "@mui/icons-material/People";
 import DriveFileRenameOutlineIcon from "@mui/icons-material/DriveFileRenameOutline";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { useRouter, useParams, usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
+import { useGuardedPush } from "@/lib/unsavedChanges";
 import { hasPermission } from "@/utils/permissions";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
@@ -26,7 +27,7 @@ type Props = {
 };
 
 export default function SideBar({ open, permissions = [] }: Props) {
-  const router = useRouter();
+  const push = useGuardedPush();
   const params = useParams();
   const pathname = usePathname();
   const { isDark } = useThemeMode();
@@ -88,7 +89,7 @@ export default function SideBar({ open, permissions = [] }: Props) {
     >
       {/* Back to all courses */}
       <Box
-        onClick={() => router.push("/courses")}
+        onClick={() => push("/courses")}
         sx={{
           display: "flex",
           alignItems: "center",
@@ -105,7 +106,7 @@ export default function SideBar({ open, permissions = [] }: Props) {
         }}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => e.key === "Enter" && router.push("/courses")}
+        onKeyDown={(e) => e.key === "Enter" && push("/courses")}
         aria-label="Volver a todos los cursos"
       >
         <ArrowBackIcon sx={{ fontSize: 14 }} />
@@ -120,7 +121,7 @@ export default function SideBar({ open, permissions = [] }: Props) {
         return (
           <Box
             key={item.path}
-            onClick={() => router.push(item.path)}
+            onClick={() => push(item.path)}
             sx={{
               display: "flex",
               alignItems: "center",
@@ -142,7 +143,7 @@ export default function SideBar({ open, permissions = [] }: Props) {
             }}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === "Enter" && router.push(item.path)}
+            onKeyDown={(e) => e.key === "Enter" && push(item.path)}
             aria-current={isActive ? "page" : undefined}
           >
             {item.icon}

@@ -19,6 +19,10 @@ vi.mock("@/services/coursesService", () => ({
   edit: vi.fn(),
 }));
 
+vi.mock("@/services/authenticationService", () => ({
+  getUniversities: vi.fn(async () => [{ id: 1, name: "FIUBA", degrees: [] }, { id: 2, name: "UTN", degrees: [] }]),
+}));
+
 const mockGet = vi.mocked(coursesService.get);
 const mockEdit = vi.mocked(coursesService.edit);
 
@@ -67,7 +71,7 @@ describe("EditCoursePage", () => {
       semester: "2026-2C",
       semester_start_date: "2026-08-10",
       semester_end_date: "2026-12-05",
-      img_uri: null,
+      img_uri: "",
       active: true,
       deleted: false,
     });
@@ -114,5 +118,21 @@ describe("EditCoursePage", () => {
     await user.click(screen.getByLabelText(/curso terminado/i));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByLabelText(/curso terminado/i)).not.toBeChecked();
+  });
+
+  it("changes the university", async () => {
+    const user = await renderPage();
+    await screen.findByRole("option", { name: "UTN" });
+    await user.selectOptions(screen.getByLabelText(/^universidad/i), "UTN");
+    await user.click(screen.getByRole("button", { name: /guardar cambios/i }));
+    await waitFor(() => expect(mockEdit).toHaveBeenCalledWith(7, expect.objectContaining({ university: "UTN" })));
+  });
+
+  it("doesn't offer an empty form when the course doesn't load", async () => {
+    mockGet.mockRejectedValueOnce({ status: 503 });
+    const user = userEvent.setup();
+    render(<EditCoursePage />);
+    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByLabelText(/^nombre/i)).toHaveValue("Algoritmos I");
   });
 });

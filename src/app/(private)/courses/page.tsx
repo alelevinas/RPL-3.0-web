@@ -14,6 +14,7 @@ import * as coursesService from "@/services/coursesService";
 import { canOpenCourse, courseSections } from "@/utils/courses";
 import type { Course } from "@/types";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import LoadError from "@/components/LoadError";
 
 // ─── Course Card ───────────────────────────────────────────────────────────────
 
@@ -203,6 +204,8 @@ export default function CoursesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [leaving, setLeaving] = useState<Course | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const state = useAppState();
   const router = useRouter();
   const { isDark } = useThemeMode();
@@ -212,15 +215,17 @@ export default function CoursesPage() {
 
   useEffect(() => {
     if (!profile) return;
+    setLoading(true);
+    setLoadError(null);
     Promise.all([
-      coursesService.getAll().catch(() => []),
-      coursesService.getAllByUser(profile.id).catch(() => []),
+      coursesService.getAll(),
+      coursesService.getAllByUser(profile.id),
     ]).then(([all, enrolled]) => {
       const enrolledIds = new Set(enrolled.map((c: Course) => c.id));
       const merged = all.map((c: Course) => ({ ...c, enrolled: enrolledIds.has(c.id) }));
       setCourses(merged);
-    }).finally(() => setLoading(false));
-  }, [profile]);
+    }).catch(setLoadError).finally(() => setLoading(false));
+  }, [profile, attempt]);
 
   const handleEnroll = useCallback(async (courseId: number) => {
     try {
@@ -250,6 +255,8 @@ export default function CoursesPage() {
       </Box>
     );
   }
+
+  if (loadError) return <LoadError what="la lista de cursos" error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
 
   const sections = courseSections(courses, isAdmin);
 

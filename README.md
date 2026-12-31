@@ -34,7 +34,7 @@ They go in `.env.local`, and are fixed when the app is built. Without that file,
 | --- | --- |
 | `NEXT_PUBLIC_USERS_API_BASE_URL` | Users API, such as `http://localhost:8000/api/v3` |
 | `NEXT_PUBLIC_ACTIVITIES_API_BASE_URL` | Activities API, such as `http://localhost:8001/api/v3` |
-| `NEXT_PUBLIC_CLOUDINARY_URL`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Where course and profile pictures are uploaded |
+| `NEXT_PUBLIC_CLOUDINARY_URL`, `NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET` | Where course and profile pictures are uploaded. In production the URL is in `.env.production` and the preset is the `CLOUDINARY_UPLOAD_PRESET` secret, which the Dockerfile takes as a build argument |
 | `NEXT_PUBLIC_FEEDBACK_FORM_URL` | Pre-filled link to the feedback Google Form, with `{page}` and `{user}` as the answers to replace. Without it, the feedback links are hidden |
 | `NEXT_PUBLIC_GA_ID` | Google Analytics. Without it, nothing is measured |
 

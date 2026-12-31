@@ -6,8 +6,8 @@ import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import * as cloudinaryService from "@/services/cloudinaryService";
 
-/** Uploads an image and gives its address. */
-export default function ImageField({ id, value, onChange }: { id: string; value: string; onChange: (url: string) => void }) {
+/** Uploads an image and gives its address. Saving before `onUploading(false)` would leave the image out. */
+export default function ImageField({ id, value, onChange, onUploading }: { id: string; value: string; onChange: (url: string) => void; onUploading?: (uploading: boolean) => void }) {
   const { isDark } = useThemeMode();
   const t = isDark ? darkTokens : lightTokens;
   const [uploading, setUploading] = useState(false);
@@ -18,10 +18,11 @@ export default function ImageField({ id, value, onChange }: { id: string; value:
     e.target.value = "";
     if (!file) return;
     setUploading(true);
+    onUploading?.(true);
     setFailed(false);
     try { onChange(await cloudinaryService.uploadImage(file)); }
     catch { setFailed(true); }
-    finally { setUploading(false); }
+    finally { setUploading(false); onUploading?.(false); }
   };
 
   const buttonSx = {

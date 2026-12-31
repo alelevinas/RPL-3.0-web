@@ -4,6 +4,7 @@ const TRANSLATIONS: Record<string, string> = {
   "Email already exists": "Ya existe una cuenta con ese email.",
   "Course already exists with this name, university and semester":
     "Ya existe un curso con ese nombre, universidad y semestre.",
+  "Activity already exists with this name in this category": "Ya hay una actividad con ese nombre en esa categoría.",
 };
 
 /** The text to show for a failed request (what `request` throws): the API's message if it is one for

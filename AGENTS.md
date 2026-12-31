@@ -78,9 +78,9 @@ change `package-lock.json`; restore it before committing.
 
 ```bash
 npx tsc --noEmit
-npm test                                          # Vitest, 147 tests in December 2026
+npm test                                          # Vitest, 170 tests in December 2026
 npx vitest run src/__tests__/calendar.test.ts     # one file
-E2E_REAL_RUNNER=1 npx playwright test             # 44 browser tests, about 3 minutes
+E2E_REAL_RUNNER=1 npx playwright test             # 47 browser tests, about 3 minutes
 npx playwright test teacher -g "unit tests"       # one of them
 scripts/check-image.sh                            # after changing the Dockerfile, the port or the dependencies
 ```
@@ -138,12 +138,14 @@ NEXT_PUBLIC_ACTIVITIES_API_BASE_URL=http://localhost:8001/api/v3
 
 - The interface is in Rioplatense Spanish ("Ingresá", "Guardá"), also the errors. Show a failed request with
   `apiErrorText` from `src/utils/apiErrors.ts`; if the API's message is in English, translate it there. Code, commits and PRs are in English.
-- Every action says how it ended: a message when it saved, an error when it didn't. Ask first before
-  anything that can't be undone.
+- Every action says how it ended: a message when it saved, an error when it didn't. Ask first, with
+  `ConfirmDialog`, before anything that can't be undone.
 - Colors come from `src/theme/tokens.ts`, which has a light and a dark version of each.
 - Check permissions with `hasPermission` from `src/utils/permissions.ts`, not with role names.
 - Never lose what a person wrote. The code a student hasn't sent is kept in the browser
-  (`src/utils/drafts.ts`), and a page that couldn't load its data shows an error, not an empty editor.
+  (`src/utils/drafts.ts`). A form with unsaved changes calls `useUnsavedChanges` (`src/lib/unsavedChanges.ts`),
+  and what is next to it on screen navigates with `useGuardedPush`.
+- A page or list that couldn't load its data shows `LoadError`, never an empty form or list.
 - The live result's connection can close at any moment. `watchStatus` connects again until the result
   arrives; don't treat a closed connection as an answer.
 - The code for a submission's status is in `src/utils/submissionStatus.ts`. Use it, so every page says the

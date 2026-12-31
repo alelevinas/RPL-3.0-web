@@ -1,17 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Box, Typography, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from "@mui/material";
+import { Box, Typography, Button, CircularProgress, Dialog, DialogTitle, DialogContent, DialogActions } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CheckIcon from "@mui/icons-material/Check";
 import EditIcon from "@mui/icons-material/Edit";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { useRouter } from "next/navigation";
+import { useGuardedPush, useUnsavedChanges } from "@/lib/unsavedChanges";
 import * as activitiesService from "@/services/activitiesService";
 import * as activityTestsService from "@/services/activityTestsService";
 import MultipleTabsEditor from "@/components/MultipleTabsEditor";
 import MonacoEditor from "@/components/MonacoEditor";
+import ConfirmDialog, { type Question } from "@/components/ConfirmDialog";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { markdownTableSx } from "@/theme/markdown";
@@ -24,6 +26,8 @@ import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { apiErrorText } from "@/utils/apiErrors";
+import { renamedFiles, withNames } from "@/utils/files";
+import { byName } from "@/utils/sort";
 
 // ─── Language badge ────────────────────────────────────────────────────────────
 
@@ -128,41 +132,30 @@ function PillToggle<T extends string>({ options, value, onChange, t }: {
 
 // ─── IO Tests panel ───────────────────────────────────────────────────────────
 
-function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, onAdded, t, onError }: {
-  courseId: number; activityId: number;
-  ioTests: IOTest[]; setIoTests: React.Dispatch<React.SetStateAction<IOTest[]>>;
-  onAdded: (activity: Activity) => void; // adding one also makes the activity use these tests
-  t: typeof lightTokens; onError: (m: string) => void;
-}) {
-  const [newTest, setNewTest] = useState({ name: "", test_in: "", test_out: "" });
-  const [adding, setAdding] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+/** The test being written: a new one, or the one with this id. */
+type TestDraft = { id: number | null; name: string; test_in: string; test_out: string };
+const EMPTY_DRAFT: TestDraft = { id: null, name: "", test_in: "", test_out: "" };
 
-  const clear = () => {
-    setEditingId(null);
-    setNewTest({ name: "", test_in: "", test_out: "" });
-  };
+function hasChanges(draft: TestDraft, ioTests: IOTest[]) {
+  const saved = ioTests.find((test) => test.id === draft.id) ?? EMPTY_DRAFT;
+  return draft.name !== saved.name || draft.test_in !== saved.test_in || draft.test_out !== saved.test_out;
+}
+
+function IOTestsPanel({ ioTests, draft, setDraft, onSave, onDelete, t }: {
+  ioTests: IOTest[];
+  draft: TestDraft; setDraft: React.Dispatch<React.SetStateAction<TestDraft>>;
+  onSave: () => Promise<void>; onDelete: (test: IOTest) => void;
+  t: typeof lightTokens;
+}) {
+  const [adding, setAdding] = useState(false);
+  const editingId = draft.id;
+  const newTest = draft;
+  const setNewTest = setDraft;
+  const clear = () => setDraft(EMPTY_DRAFT);
 
   const handleAdd = async () => {
-    if (!newTest.name.trim()) return;
     setAdding(true);
-    try {
-      if (editingId === null) await activityTestsService.createIOTest(courseId, activityId, newTest);
-      else await activityTestsService.editIOTest(courseId, activityId, editingId, newTest);
-      const updated = await activitiesService.get(courseId, activityId);
-      setIoTests(updated.activity_io_tests || []);
-      onAdded(updated);
-      clear();
-    } catch (err) { onError(apiErrorText(err, editingId === null ? "Error al agregar test" : "Error al guardar el test")); }
-    finally { setAdding(false); }
-  };
-
-  const handleDelete = async (id: number) => {
-    try {
-      await activityTestsService.deleteIOTest(courseId, activityId, id);
-      setIoTests((prev) => prev.filter((t) => t.id !== id));
-      if (id === editingId) clear();
-    } catch { onError("Error al eliminar test"); }
+    try { await onSave(); } finally { setAdding(false); }
   };
 
   const cellSx = {
@@ -186,7 +179,7 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, onAdded, t, o
             <Box sx={{ fontSize: "11px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: "0.5px" }}>{label}</Box>
             <Box
               component={key === "name" ? "input" : "textarea"}
-              value={newTest[key as keyof typeof newTest]}
+              value={newTest[key as "name" | "test_in" | "test_out"]}
               onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
                 setNewTest((p) => ({ ...p, [key]: e.target.value }))
               }
@@ -254,7 +247,7 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, onAdded, t, o
                       component="button"
                       aria-label={`Editar ${test.name}`}
                       title="Editar"
-                      onClick={() => { setEditingId(test.id); setNewTest({ name: test.name, test_in: test.test_in, test_out: test.test_out }); }}
+                      onClick={() => setDraft({ id: test.id, name: test.name, test_in: test.test_in, test_out: test.test_out })}
                       sx={{ background: "none", border: "none", cursor: "pointer", color: t.textMuted, p: "4px" }}
                     >
                       <EditIcon sx={{ fontSize: 16 }} />
@@ -263,7 +256,7 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, onAdded, t, o
                       component="button"
                       aria-label={`Eliminar ${test.name}`}
                       title="Eliminar"
-                      onClick={() => handleDelete(test.id)}
+                      onClick={() => onDelete(test)}
                       sx={{ background: "none", border: "none", cursor: "pointer", color: t.red, p: "4px" }}
                     >
                       <DeleteIcon sx={{ fontSize: 16 }} />
@@ -283,6 +276,8 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, onAdded, t, o
   );
 }
 
+const EMPTY_UNIT_TESTS = "Los unit tests quedaron vacíos. Escribilos, o borralos con “Eliminar unit tests”.";
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 type Props = {
@@ -290,8 +285,15 @@ type Props = {
   activityId?: number; // undefined = create mode
 };
 
+/** What the save button saves, to know if there is something to save. */
+type Saved = {
+  name: string; form: Record<string, unknown>; files: Record<string, string>;
+  permissions: Record<string, FileDisplayMode>; unitTestCode: string;
+};
+
 export default function ActivityEditor({ courseId, activityId: initialActivityId }: Props) {
   const router = useRouter();
+  const push = useGuardedPush();
   const { isDark } = useThemeMode();
   const t = isDark ? darkTokens : lightTokens;
 
@@ -328,7 +330,6 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
 
   // Files & permissions
   const [files, setFiles] = useState<Record<string, string>>({ [getMainFile("c_std11")]: "" });
-  const [startingFilesRaw, setStartingFilesRaw] = useState<Record<string, string>>({});
   const [permissions, setPermissions] = useState<Record<string, FileDisplayMode>>({});
 
   // Tests
@@ -338,12 +339,20 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   const [ioTests, setIoTests] = useState<IOTest[]>([]);
   const [unitTestCode, setUnitTestCode] = useState("");
   const [unitTestExists, setUnitTestExists] = useState(false);
-  const [deletingUnitTests, setDeletingUnitTests] = useState(false);
+  const [testDraft, setTestDraft] = useState<TestDraft>(EMPTY_DRAFT);
+  const [question, setQuestion] = useState<Question | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
+
+  const current: Saved = { name, form, files, permissions, unitTestCode };
+  const [saved, setSaved] = useState(current);
+  useUnsavedChanges(!loading && !loadError
+    && (JSON.stringify(current) !== JSON.stringify(saved) || hasChanges(testDraft, ioTests)));
 
   // Load categories always (needed for create too)
   useEffect(() => {
-    activitiesService.getCategories(courseId).then(setCategories).catch(() => {});
+    activitiesService.getCategories(courseId)
+      .then((all) => setCategories(all.sort(byName)))
+      .catch(() => setError("No se pudieron cargar las categorías. Recargá la página."));
   }, [courseId]);
 
   const loadActivity = useCallback(async (id: number) => {
@@ -353,22 +362,23 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       const act = await activitiesService.get(courseId, id);
       setActivity(act);
       setName(act.name);
-      setForm({
+      const loadedForm = {
         description: act.description || "",
         language: toVersionedLanguage(act.language),
         points: act.points,
         active: act.active,
         category_id: act.category_id,
         compilation_flags: act.compilation_flags || "",
-      });
+      };
+      setForm(loadedForm);
       setTestMode(act.is_io_tested ? "io" : "unit");
       setIoTests(act.activity_io_tests || []);
-      setUnitTestCode(act.activity_unit_tests_content || getTestCodeForLanguage(act.language));
+      const loadedTests = act.activity_unit_tests_content || getTestCodeForLanguage(act.language);
+      setUnitTestCode(loadedTests);
       setUnitTestExists(!!act.activity_unit_tests_content);
 
       const allFiles = await activitiesService.getStartingFiles(courseId, act.starting_rplfile_id);
       const { files_metadata: rawMeta, ...codeFiles } = allFiles;
-      setStartingFilesRaw(codeFiles);
       setFiles(codeFiles);
 
       const parsed: Record<string, { display: string }> = rawMeta ? JSON.parse(rawMeta) : {};
@@ -377,6 +387,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         perms[fname] = (parsed[fname]?.display as FileDisplayMode) ?? FILE_DISPLAY_MODE.READ_WRITE;
       }
       setPermissions(perms);
+      setSaved({ name: act.name, form: loadedForm, files: codeFiles, permissions: perms, unitTestCode: loadedTests });
     } catch (err: unknown) {
       // Without everything on screen, saving would erase what didn't load.
       setLoadError(apiErrorText(err, "No se pudo cargar la actividad"));
@@ -394,10 +405,18 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   }, [editingName]);
 
   const renameFiles = (newName: (name: string) => string) => {
-    const rename = <T,>(prev: Record<string, T>) =>
-      Object.fromEntries(Object.entries(prev).map(([fname, value]) => [newName(fname), value]));
-    setFiles(rename);
-    setPermissions(rename);
+    const main = getMainFile(form.language);
+    const names = renamedFiles(Object.keys(files).sort((a, b) => Number(b === main) - Number(a === main)), newName);
+    setFiles(withNames(files, names));
+    setPermissions(withNames(permissions, names));
+    const clash = Object.keys(files).find((fname) => names[fname] !== newName(fname));
+    if (clash) setNotice(`Ya había un archivo ${newName(clash)}, así que ${clash} pasó a llamarse ${names[clash]}`);
+  };
+
+  // A file added later with the name of a deleted one starts with the usual permission.
+  const handleFiles = (next: Record<string, string>) => {
+    setFiles(next);
+    setPermissions((prev) => Object.fromEntries(Object.entries(prev).filter(([fname]) => fname in next)));
   };
 
   // Language change: rename files to match the new language, and swap the untouched test template
@@ -414,10 +433,51 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
 
   const saveUnitTests = async (id: number) => {
     // The first ones also make the activity use unit tests.
-    setActivity(unitTestExists
+    const updated = unitTestExists
       ? await activityTestsService.updateUnitTests(courseId, id, unitTestCode)
-      : await activityTestsService.createUnitTests(courseId, id, unitTestCode));
+      : await activityTestsService.createUnitTests(courseId, id, unitTestCode);
+    setActivity(updated);
     setUnitTestExists(true);
+    setSaved((prev) => ({ ...prev, unitTestCode }));
+    return updated;
+  };
+
+  const handleSaveUnitTests = async () => {
+    if (activityId === undefined) return;
+    if (!unitTestCode.trim()) { setError(EMPTY_UNIT_TESTS); return; }
+    try {
+      const updated = await saveUnitTests(activityId);
+      setNotice(updated.is_io_tested
+        ? "Unit tests guardados. La actividad se sigue corrigiendo con Entrada/Salida."
+        : "Unit tests guardados");
+    } catch (err) { setError(apiErrorText(err, "Error al guardar unit tests")); }
+  };
+
+  const saveTestDraft = async (id: number) => {
+    const { id: testId, ...test } = testDraft;
+    if (testId === null) await activityTestsService.createIOTest(courseId, id, test);
+    else await activityTestsService.editIOTest(courseId, id, testId, test);
+    setTestDraft(EMPTY_DRAFT);
+    const updated = await activitiesService.get(courseId, id);
+    setIoTests(updated.activity_io_tests || []);
+    // Adding one also makes the activity use these tests.
+    if (activity && !activity.is_io_tested && updated.is_io_tested) setNotice("Ahora se corrige con Entrada/Salida");
+    setActivity(updated);
+  };
+
+  const handleSaveTest = async () => {
+    if (activityId === undefined || !testDraft.name.trim()) return;
+    try { await saveTestDraft(activityId); }
+    catch (err) { setError(apiErrorText(err, testDraft.id === null ? "Error al agregar test" : "Error al guardar el test")); }
+  };
+
+  const handleDeleteTest = async (id: number) => {
+    if (activityId === undefined) return;
+    try {
+      await activityTestsService.deleteIOTest(courseId, activityId, id);
+      setIoTests((prev) => prev.filter((test) => test.id !== id));
+      if (id === testDraft.id) setTestDraft(EMPTY_DRAFT);
+    } catch { setError("Error al eliminar test"); }
   };
 
   const handleGradeWith = async (mode: "io" | "unit") => {
@@ -434,12 +494,13 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   };
 
   const handleDeleteUnitTests = async () => {
-    setDeletingUnitTests(false);
     if (activityId === undefined) return;
     try {
       setActivity(await activityTestsService.deleteUnitTests(courseId, activityId));
       setUnitTestExists(false);
-      setUnitTestCode(getTestCodeForLanguage(form.language));
+      const template = getTestCodeForLanguage(form.language);
+      setUnitTestCode(template);
+      setSaved((prev) => ({ ...prev, unitTestCode: template }));
       setTestMode("io");
       setNotice("Unit tests eliminados");
     } catch { setError("Error al eliminar los unit tests"); }
@@ -449,12 +510,20 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
     if (saveState === "saving") return;
     if (!name.trim()) { setError("El nombre de la actividad es requerido"); return; }
     if (!form.category_id) { setError("Seleccioná una categoría"); return; }
+    const testToSave = hasChanges(testDraft, ioTests);
+    if (testToSave && !testDraft.name.trim()) {
+      setActiveTab("Tests y corrección");
+      setTestMode("io");
+      setError("Al test que estás escribiendo le falta el nombre. Ponéselo o vaciá sus campos.");
+      return;
+    }
+    if (unitTestExists && !unitTestCode.trim()) { setError(EMPTY_UNIT_TESTS); return; }
     setSaveState("saving");
 
     try {
       const metadata: Record<string, { display: string }> = {};
-      for (const [fname, display] of Object.entries(permissions)) {
-        metadata[fname] = { display };
+      for (const fname of Object.keys(files)) {
+        if (permissions[fname]) metadata[fname] = { display: permissions[fname] };
       }
       const filesToSave = { ...files };
       if (Object.keys(metadata).length > 0) {
@@ -476,6 +545,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
           },
           filesToSave,
         );
+        setSaved(current);
         setActivityId(created.id);
         setActivity(created);
         // Update URL without full reload so tabs unlock
@@ -484,16 +554,19 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         // Tests written but not saved yet count as a change; the untouched template doesn't.
         const hasUnitTests = unitTestExists
           || (testMode === "unit" && !!unitTestCode.trim() && unitTestCode !== getTestCodeForLanguage(form.language));
+        // First, because the unit tests may be new, and then they are the ones that grade.
+        if (testToSave) await saveTestDraft(activityId);
         if (hasUnitTests) await saveUnitTests(activityId);
         setActivity(await activitiesService.edit(courseId, activityId, {
           name: name.trim(),
-          description: form.description || undefined,
+          description: form.description,
           language: form.language,
           points: form.points,
           active: form.active,
           category_id: form.category_id,
-          compilation_flags: form.compilation_flags || undefined,
+          compilation_flags: form.compilation_flags,
         }, filesToSave));
+        setSaved(current);
       }
 
       setSaveState("saved");
@@ -513,7 +586,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         name: newCatName.trim(),
         description: newCatDesc.trim() || undefined,
       });
-      setCategories((prev) => [...prev, created]);
+      setCategories((prev) => [...prev, created].sort(byName));
       setForm((p) => ({ ...p, category_id: created.id }));
       setNewCategoryDialog(false);
       setNewCatName("");
@@ -587,7 +660,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       }}>
         <Box
           component="button"
-          onClick={() => router.push(`/courses/${courseId}/activities`)}
+          onClick={() => push(`/courses/${courseId}/activities`)}
           sx={{
             display: "flex", alignItems: "center", gap: "6px",
             background: "none", border: "none", cursor: "pointer",
@@ -736,7 +809,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                   component="input"
                   value={form.compilation_flags}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm((p) => ({ ...p, compilation_flags: e.target.value }))}
-                  placeholder={isCreateMode ? "Las habituales del lenguaje" : "-g -O2 -Wall"}
+                  placeholder={isCreateMode ? "Las habituales del lenguaje" : "Ninguno"}
                   aria-label="Flags de compilación"
                   sx={{ ...inputSx, width: "100%", fontFamily: "var(--font-jetbrains-mono, monospace)" }}
                 />
@@ -819,7 +892,8 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         {activeTab === "Código inicial" && (
           <Box sx={{ display: "flex", height: "100%", overflow: "hidden", position: "relative" }}>
             <Box sx={{ flexGrow: 1, overflow: "hidden" }}>
-              <MultipleTabsEditor files={files} language={form.language} onChange={setFiles} height="100%" />
+              <MultipleTabsEditor files={files} language={form.language} onChange={handleFiles} height="100%"
+                onRename={(from, to) => setPermissions(withNames(permissions, { [from]: to }))} />
             </Box>
 
             {!isCreateMode && (
@@ -905,13 +979,18 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
             <Box sx={{ flexGrow: 1, overflow: "auto", padding: "20px" }}>
               {testMode === "io" ? (
                 <IOTestsPanel
-                  courseId={courseId}
-                  activityId={activityId}
                   ioTests={ioTests}
-                  setIoTests={setIoTests}
-                  onAdded={setActivity}
+                  draft={testDraft}
+                  setDraft={setTestDraft}
+                  onSave={handleSaveTest}
+                  onDelete={(test) => setQuestion({
+                    title: `¿Eliminar el test ${test.name}?`,
+                    text: ioTests.length === 1 && activity.is_io_tested
+                      ? "Es el único. Sin tests, se aprueba toda entrega que compile y termine sin errores."
+                      : "No se puede recuperar.",
+                    action: "Eliminar", danger: true, onConfirm: () => handleDeleteTest(test.id),
+                  })}
                   t={t}
-                  onError={setError}
                 />
               ) : (
                 <Box sx={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -952,12 +1031,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                   <Box sx={{ display: "flex", gap: "10px" }}>
                     <Box
                       component="button"
-                      onClick={async () => {
-                        try {
-                          await saveUnitTests(activityId);
-                          setNotice("Unit tests guardados");
-                        } catch (err) { setError(apiErrorText(err, "Error al guardar unit tests")); }
-                      }}
+                      onClick={handleSaveUnitTests}
                       sx={{
                         background: t.blue, color: "#fff", border: "none", borderRadius: "7px",
                         padding: "7px 16px", fontSize: "13px", fontWeight: 700, fontFamily: "inherit",
@@ -969,7 +1043,13 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                     {unitTestExists && (
                       <Box
                         component="button"
-                        onClick={() => setDeletingUnitTests(true)}
+                        onClick={() => setQuestion({
+                          title: "¿Eliminar los unit tests?",
+                          text: ioTests.length > 0
+                            ? "Se borran del todo. La actividad pasa a corregirse con los tests de entrada/salida."
+                            : "Se borran del todo y la actividad queda sin tests: se aprueba toda entrega que compile y termine sin errores.",
+                          action: "Eliminar", danger: true, onConfirm: handleDeleteUnitTests,
+                        })}
                         sx={{
                           background: "none", color: t.redText, border: `1px solid ${t.border}`, borderRadius: "7px",
                           padding: "7px 16px", fontSize: "13px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer",
@@ -1025,18 +1105,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         </DialogActions>
       </Dialog>
 
-      <Dialog open={deletingUnitTests} onClose={() => setDeletingUnitTests(false)} maxWidth="xs" fullWidth aria-labelledby="delete-unit-tests-title">
-        <DialogTitle id="delete-unit-tests-title">¿Eliminar los unit tests?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Se borran del todo. La actividad pasa a corregirse con los tests de entrada/salida, si tiene.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeletingUnitTests(false)}>Cancelar</Button>
-          <Button color="error" onClick={handleDeleteUnitTests}>Eliminar</Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog question={question} onClose={() => setQuestion(null)} />
 
       <CustomSnackbar open={!!notice} message={notice} severity="success" onClose={() => setNotice("")} />
       <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
