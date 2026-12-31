@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import AppThemeProvider from "@/theme/ThemeProvider";
 import { StateProvider } from "@/lib/state";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
 
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+// In the repo, not from next/font/google: Google sometimes answers with an address that Next.js can't
+// read, and then the build fails.
+const plusJakarta = localFont({
+  src: "../fonts/PlusJakartaSans-latin.woff2",
+  weight: "400 800",
   variable: "--font-plus-jakarta",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
+const jetbrainsMono = localFont({
+  src: "../fonts/JetBrainsMono-latin.woff2",
+  weight: "400 500",
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
