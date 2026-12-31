@@ -1,4 +1,4 @@
-const TOKEN_KEY = "rpl_token";
+import { currentToken, endSession } from "@/lib/session";
 
 type RequestOptions = {
   url: string;
@@ -10,12 +10,11 @@ type RequestOptions = {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function request<T = any>({ url, method, body, formData, headers = {} }: RequestOptions): Promise<T> {
-  const stored = typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
-  const token = stored ? JSON.parse(stored) : null;
+  const token = currentToken();
 
   const reqHeaders: Record<string, string> = { ...headers };
 
-  if (token?.accessToken) {
+  if (token) {
     reqHeaders["Authorization"] = `${token.tokenType} ${token.accessToken}`;
   }
 
@@ -29,12 +28,9 @@ export async function request<T = any>({ url, method, body, formData, headers = 
   // A 401 means the session expired only if we sent a token. Without one (logging in with a wrong
   // password, for example) it is an ordinary error for the caller to show: redirecting here used
   // to reload the login page and say "your session expired" instead of "wrong password".
-  if (res.status === 401 && token?.accessToken) {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.setItem("sessionExpired", "true");
-      window.location.href = "/login";
-    }
+  if (res.status === 401 && token) {
+    // Unless this tab has a newer one by now, from logging in again.
+    if (currentToken() === token) endSession({ expired: true });
     throw { status: 401, err: { detail: "Unauthorized" } };
   }
 

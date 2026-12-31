@@ -15,7 +15,7 @@ vi.mock("next/image", () => ({
 }));
 
 vi.mock("@/lib/state", () => ({
-  useAppState: () => ({ set: vi.fn(), token: null, profile: null, course: null, permissions: null, invalidate: vi.fn() }),
+  useAppState: () => ({ set: vi.fn(), token: null, profile: null, course: null, permissions: null }),
 }));
 
 vi.mock("@/lib/analytics", () => ({ trackEvent: vi.fn() }));

@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:8088",
     trace: "on-first-retry",
+    // A production build has the real Google Analytics ID, and the tests are not visits.
+    launchOptions: { args: ["--host-resolver-rules=MAP *.googletagmanager.com 127.0.0.1, MAP *.google-analytics.com 127.0.0.1"] },
   },
   projects: [
     {

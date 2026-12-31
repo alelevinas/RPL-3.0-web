@@ -2,9 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import { endSession } from "@/lib/session";
 import { useAppState } from "@/lib/state";
 import { Box } from "@mui/material";
 import TopBar from "@/components/TopBar";
+import LoadError from "@/components/LoadError";
 import SideBar from "@/components/SideBar";
 import * as authService from "@/services/authenticationService";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -16,6 +18,8 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
   const pathname = usePathname();
   const { isDark } = useThemeMode();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profileError, setProfileError] = useState<unknown>(null);
+  const [profileAttempt, setProfileAttempt] = useState(0);
 
   // Show sidebar on course-specific pages (path: /courses/:courseId/...)
   const pathParts = pathname.split("/");
@@ -33,15 +37,17 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
       return;
     }
     if (!state.profile) {
+      setProfileError(null);
       authService
         .getProfile()
         .then((p) => state.set("profile", p))
-        .catch(() => {
-          state.invalidate();
-          router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        .catch((e) => {
+          // The account no longer exists. An expired session is handled where the requests are made.
+          if (e?.status === 404) endSession();
+          else setProfileError(e);
         });
     }
-  }, [state.hydrated, state.token]);
+  }, [state.hydrated, state.token, profileAttempt]);
 
   // Close sidebar when leaving a course context
   useEffect(() => {
@@ -80,7 +86,9 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
             margin: "0 auto",
           }}
         >
-          {children}
+          {profileError && !state.profile
+            ? <LoadError what="tu perfil" error={profileError} onRetry={() => setProfileAttempt((n) => n + 1)} />
+            : children}
         </Box>
       </Box>
     </Box>

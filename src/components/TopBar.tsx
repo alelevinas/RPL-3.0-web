@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Box, IconButton, Avatar, Menu, MenuItem, Divider, Typography } from "@mui/material";
+import { Box, ButtonBase, IconButton, Avatar, Menu, MenuItem, Divider, Typography } from "@mui/material";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import MenuIcon from "@mui/icons-material/Menu";
 import Brightness4Icon from "@mui/icons-material/Brightness4";
@@ -14,8 +14,8 @@ import ReplayIcon from "@mui/icons-material/Replay";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { useAppState } from "@/lib/state";
-import { useRouter } from "next/navigation";
-import { mayLeave, useGuardedPush } from "@/lib/unsavedChanges";
+import { endSession } from "@/lib/session";
+import { discardChanges, mayLeave, useGuardedPush } from "@/lib/unsavedChanges";
 import Image from "next/image";
 import * as submissionsService from "@/services/submissionsService";
 import CustomSnackbar from "@/components/CustomSnackbar";
@@ -43,7 +43,6 @@ function getInitials(name?: string, surname?: string): string {
 export default function TopBar({ onMenuClick, showMenu = false, courseId }: Props) {
   const { isDark, toggle } = useThemeMode();
   const state = useAppState();
-  const router = useRouter();
   const push = useGuardedPush();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [reprocessing, setReprocessing] = useState(false);
@@ -75,9 +74,8 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
 
   const handleLogout = () => {
     if (!mayLeave()) return;
-    state.invalidate();
-    router.push("/login");
-    setAnchorEl(null);
+    discardChanges();
+    endSession();
   };
 
   return (
@@ -176,21 +174,20 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
         {/* User avatar */}
         {isLoggedIn && profile && (
           <>
-            <Box
+            <ButtonBase
               onClick={(e) => setAnchorEl(e.currentTarget)}
               sx={{
                 display: "flex",
                 alignItems: "center",
                 gap: "8px",
-                cursor: "pointer",
                 ml: "4px",
                 borderRadius: "7px",
                 px: "8px",
                 py: "4px",
                 transition: "background 0.12s",
-                "&:hover": { background: t.surface2 },
+                "&:hover, &:focus-visible": { background: t.surface2 },
+                "&:focus-visible": { outline: `2px solid ${t.blue}` },
               }}
-              role="button"
               aria-label="Menú de usuario"
               aria-haspopup="true"
               aria-expanded={!!anchorEl}
@@ -210,7 +207,7 @@ export default function TopBar({ onMenuClick, showMenu = false, courseId }: Prop
               <Typography sx={{ fontSize: "13px", fontWeight: 500, color: t.text, lineHeight: 1 }}>
                 {profile.name} {profile.surname}
               </Typography>
-            </Box>
+            </ButtonBase>
 
             <Menu
               anchorEl={anchorEl}

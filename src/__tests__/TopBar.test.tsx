@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import TopBar from "@/components/TopBar";
 import * as submissionsService from "@/services/submissionsService";
 
@@ -29,7 +30,6 @@ function makeState(isAdmin: boolean) {
     course: null,
     permissions: [],
     hydrated: true,
-    invalidate: vi.fn(),
     set: vi.fn(),
   } as unknown as ReturnType<typeof useAppState>;
 }
@@ -44,6 +44,21 @@ vi.mock("@/lib/state", () => ({
 
 import { useAppState } from "@/lib/state";
 const mockUseAppState = vi.mocked(useAppState);
+
+describe("TopBar — user menu", () => {
+  it("can be opened with the keyboard", async () => {
+    mockUseAppState.mockReturnValue(makeState(false) as ReturnType<typeof useAppState>);
+    const user = userEvent.setup();
+    render(<TopBar />);
+    const button = screen.getByRole("button", { name: "Menú de usuario" });
+    while (document.activeElement !== button) {
+      await user.tab();
+      if (document.activeElement === document.body) throw new Error("Tab never reaches the user menu");
+    }
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("menuitem", { name: "Cerrar sesión" })).toBeInTheDocument();
+  });
+});
 
 describe("TopBar — reprocess button", () => {
   it("is NOT visible for non-admin users", () => {

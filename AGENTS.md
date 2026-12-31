@@ -36,6 +36,7 @@ RPL-3.0-web/
 │   ├── services/                  # API client functions (one file per domain)
 │   ├── lib/
 │   │   ├── state.tsx              # React Context state management (useAppState hook)
+│   │   ├── session.ts             # Who is using this tab: its token, log out, other tabs
 │   │   └── request.ts             # Fetch wrapper with JWT auth injection
 │   ├── theme/                     # MUI v7 theme + dark mode toggle
 │   ├── types/                     # TypeScript type definitions
@@ -58,7 +59,8 @@ RPL-3.0-web/
 ## Running
 
 Create `.env.local` first, from `.env.local.example`. `next build` always reads `.env.production`, and
-only `.env.local` overrides it.
+only `.env.local` overrides it. Keep `NEXT_PUBLIC_GA_ID` there, empty: otherwise a local build sends visits to
+the real Google Analytics.
 
 ```bash
 npm install
@@ -78,9 +80,9 @@ change `package-lock.json`; restore it before committing.
 
 ```bash
 npx tsc --noEmit
-npm test                                          # Vitest, 170 tests in December 2026
+npm test                                          # Vitest, 183 tests in December 2026
 npx vitest run src/__tests__/calendar.test.ts     # one file
-E2E_REAL_RUNNER=1 npx playwright test             # 47 browser tests, about 3 minutes
+E2E_REAL_RUNNER=1 npx playwright test             # 51 browser tests, about 3 minutes
 npx playwright test teacher -g "unit tests"       # one of them
 scripts/check-image.sh                            # after changing the Dockerfile, the port or the dependencies
 ```
@@ -145,6 +147,11 @@ NEXT_PUBLIC_ACTIVITIES_API_BASE_URL=http://localhost:8001/api/v3
 - Never lose what a person wrote. The code a student hasn't sent is kept in the browser
   (`src/utils/drafts.ts`). A form with unsaved changes calls `useUnsavedChanges` (`src/lib/unsavedChanges.ts`),
   and what is next to it on screen navigates with `useGuardedPush`.
+- Several people use the same browser in the labs. Get the token with `currentToken` from `src/lib/session.ts`,
+  never from `localStorage`: another tab may have changed it to someone else's. Log out with `endSession`,
+  which loads the page again so that nothing of the previous person stays in memory.
+- Google Analytics receives the address of every page and of every link to another site that is clicked. Don't
+  put tokens, usernames or anything personal in them (`src/components/GoogleAnalytics.tsx`).
 - A page or list that couldn't load its data shows `LoadError`, never an empty form or list.
 - The live result's connection can close at any moment. `watchStatus` connects again until the result
   arrives; don't treat a closed connection as an answer.
