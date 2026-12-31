@@ -22,6 +22,8 @@ COPY --from=builder /app/.next /app/.next
 COPY --from=builder /app/public /app/public
 COPY --from=builder /app/node_modules /app/node_modules
 
-EXPOSE 3000
+# The port of kubernetes/services/web.yaml, the same one as the old app's nginx: while the new version
+# starts, the service keeps reaching the old one.
+EXPOSE 80
 
-CMD ["npm", "start"]
+CMD ["node_modules/.bin/next", "start", "-p", "80"]

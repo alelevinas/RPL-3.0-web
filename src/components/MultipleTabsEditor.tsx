@@ -45,7 +45,8 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
   };
 
   const handleContentChange = (value: string | undefined) => {
-    if (!onChange || !currentFile) return;
+    // Loading other content in a read-only file also counts as a change for the editor.
+    if (!onChange || !currentFile || isFileReadOnly(currentFile)) return;
     onChange({ ...files, [currentFile]: value || "" });
   };
 
@@ -109,7 +110,9 @@ export default function MultipleTabsEditor({ files, language, readOnly = false, 
 
       {currentFile && (
         <Box sx={fill ? { flex: 1, minHeight: 0 } : undefined}>
+          {/* One editor per file. Sharing it, changing tabs wrote one file's content in another, and undo did too. */}
           <MonacoEditor
+            key={currentFile}
             value={currentContent}
             language={monacoLang}
             readOnly={isFileReadOnly(currentFile)}

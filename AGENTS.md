@@ -63,10 +63,13 @@ only `.env.local` overrides it.
 ```bash
 npm install
 npm run dev                                       # port 8088, compiles pages as you open them
-npm run build                                     # then, as in production:
+npm run build                                     # then, with the pages already compiled:
 NODE_ENV=production PORT=8088 node server.js
 npm run lint
 ```
+
+Production uses neither `server.js` nor `npm start`: the `Dockerfile` runs `next start` on port 80, the port in
+`kubernetes/`. Only `scripts/check-image.sh` tests that.
 
 The addresses of the APIs are fixed when building, so build again after changing them. `next build` can
 change `package-lock.json`; restore it before committing.
@@ -75,10 +78,11 @@ change `package-lock.json`; restore it before committing.
 
 ```bash
 npx tsc --noEmit
-npm test                                          # Vitest, 116 tests in December 2026
+npm test                                          # Vitest, 132 tests in December 2026
 npx vitest run src/__tests__/calendar.test.ts     # one file
-E2E_REAL_RUNNER=1 npx playwright test             # 34 browser tests, about 3 minutes
+E2E_REAL_RUNNER=1 npx playwright test             # 40 browser tests, about 3 minutes
 npx playwright test teacher -g "unit tests"       # one of them
+scripts/check-image.sh                            # after changing the Dockerfile, the port or the dependencies
 ```
 
 No workflow runs these on a pull request, so run them yourself and write the result in the PR.

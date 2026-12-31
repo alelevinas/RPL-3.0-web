@@ -128,9 +128,10 @@ function PillToggle<T extends string>({ options, value, onChange, t }: {
 
 // ─── IO Tests panel ───────────────────────────────────────────────────────────
 
-function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }: {
+function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, onAdded, t, onError }: {
   courseId: number; activityId: number;
   ioTests: IOTest[]; setIoTests: React.Dispatch<React.SetStateAction<IOTest[]>>;
+  onAdded: (activity: Activity) => void; // adding one also makes the activity use these tests
   t: typeof lightTokens; onError: (m: string) => void;
 }) {
   const [newTest, setNewTest] = useState({ name: "", test_in: "", test_out: "" });
@@ -150,6 +151,7 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
       else await activityTestsService.editIOTest(courseId, activityId, editingId, newTest);
       const updated = await activitiesService.get(courseId, activityId);
       setIoTests(updated.activity_io_tests || []);
+      onAdded(updated);
       clear();
     } catch (err) { onError(apiErrorText(err, editingId === null ? "Error al agregar test" : "Error al guardar el test")); }
     finally { setAdding(false); }
@@ -298,6 +300,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   const isCreateMode = activityId === undefined;
 
   const [loading, setLoading] = useState(!isCreateMode);
+  const [loadError, setLoadError] = useState("");
   const [activeTab, setActiveTab] = useState<TabId>("Enunciado");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -329,7 +332,9 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   const [permissions, setPermissions] = useState<Record<string, FileDisplayMode>>({});
 
   // Tests
+  // Which tests are on screen. The ones that grade are activity.is_io_tested: looking doesn't change it.
   const [testMode, setTestMode] = useState<"io" | "unit">("io");
+  const [changingMode, setChangingMode] = useState(false);
   const [ioTests, setIoTests] = useState<IOTest[]>([]);
   const [unitTestCode, setUnitTestCode] = useState("");
   const [unitTestExists, setUnitTestExists] = useState(false);
@@ -342,6 +347,8 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   }, [courseId]);
 
   const loadActivity = useCallback(async (id: number) => {
+    setLoading(true);
+    setLoadError("");
     try {
       const act = await activitiesService.get(courseId, id);
       setActivity(act);
@@ -370,6 +377,9 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         perms[fname] = (parsed[fname]?.display as FileDisplayMode) ?? FILE_DISPLAY_MODE.READ_WRITE;
       }
       setPermissions(perms);
+    } catch (err: unknown) {
+      // Without everything on screen, saving would erase what didn't load.
+      setLoadError(apiErrorText(err, "No se pudo cargar la actividad"));
     } finally {
       setLoading(false);
     }
@@ -403,16 +413,31 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   };
 
   const saveUnitTests = async (id: number) => {
-    if (unitTestExists) await activityTestsService.updateUnitTests(courseId, id, unitTestCode);
-    else await activityTestsService.createUnitTests(courseId, id, unitTestCode);
+    // The first ones also make the activity use unit tests.
+    setActivity(unitTestExists
+      ? await activityTestsService.updateUnitTests(courseId, id, unitTestCode)
+      : await activityTestsService.createUnitTests(courseId, id, unitTestCode));
     setUnitTestExists(true);
+  };
+
+  const handleGradeWith = async (mode: "io" | "unit") => {
+    if (activityId === undefined) return;
+    setChangingMode(true);
+    try {
+      setActivity(await activitiesService.edit(courseId, activityId, { is_io_tested: mode === "io" }));
+      setNotice(`Ahora se corrige con ${mode === "io" ? "Entrada/Salida" : "Unit Tests"}`);
+    } catch (err: unknown) {
+      setError(apiErrorText(err, "Error al cambiar la corrección"));
+    } finally {
+      setChangingMode(false);
+    }
   };
 
   const handleDeleteUnitTests = async () => {
     setDeletingUnitTests(false);
     if (activityId === undefined) return;
     try {
-      await activityTestsService.deleteUnitTests(courseId, activityId);
+      setActivity(await activityTestsService.deleteUnitTests(courseId, activityId));
       setUnitTestExists(false);
       setUnitTestCode(getTestCodeForLanguage(form.language));
       setTestMode("io");
@@ -460,7 +485,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         const hasUnitTests = unitTestExists
           || (testMode === "unit" && !!unitTestCode.trim() && unitTestCode !== getTestCodeForLanguage(form.language));
         if (hasUnitTests) await saveUnitTests(activityId);
-        await activitiesService.edit(courseId, activityId, {
+        setActivity(await activitiesService.edit(courseId, activityId, {
           name: name.trim(),
           description: form.description || undefined,
           language: form.language,
@@ -468,8 +493,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
           active: form.active,
           category_id: form.category_id,
           compilation_flags: form.compilation_flags || undefined,
-          is_io_tested: testMode === "io" || !hasUnitTests,
-        }, filesToSave);
+        }, filesToSave));
       }
 
       setSaveState("saved");
@@ -510,6 +534,26 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       </Box>
     );
   }
+
+  if (loadError) {
+    return (
+      <Box sx={{ position: "fixed", top: "54px", left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "16px", px: "20px", textAlign: "center", background: t.bg }}>
+        <Typography role="alert" sx={{ fontSize: "15px", color: t.text }}>{loadError}</Typography>
+        <Box sx={{ display: "flex", gap: "10px" }}>
+          <Button onClick={() => router.push(`/courses/${courseId}/activities`)}>Volver a actividades</Button>
+          <Button variant="contained" onClick={() => activityId !== undefined && loadActivity(activityId)}>Reintentar</Button>
+        </Box>
+      </Box>
+    );
+  }
+
+  const gradingNote = activity && [
+    `Se corrige con ${activity.is_io_tested ? "Entrada/Salida" : "Unit Tests"}.`,
+    activity.is_io_tested && ioTests.length === 0 && "No hay tests: se aprueba toda entrega que compile y termine sin errores.",
+    !activity.is_io_tested && !unitTestExists && "No hay tests: ninguna entrega se aprueba.",
+  ].filter(Boolean).join(" ");
+  // Unit tests need to exist first. With no input/output tests, the note says what happens.
+  const canGradeWithShown = activity && (testMode === "io" ? !activity.is_io_tested : activity.is_io_tested && unitTestExists);
 
   const FILE_MODES: { value: FileDisplayMode; label: string; desc: string }[] = [
     { value: FILE_DISPLAY_MODE.READ_WRITE, label: "Editable", desc: "El alumno puede ver y editar" },
@@ -836,7 +880,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         {/* ── Tests y corrección ── */}
         {activeTab === "Tests y corrección" && !isCreateMode && activity && (
           <Box sx={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: "16px", px: "20px", py: "14px", borderBottom: `1px solid ${t.border}`, flexShrink: 0 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap", px: "20px", py: "14px", borderBottom: `1px solid ${t.border}`, flexShrink: 0 }}>
               <PillToggle
                 options={[{ label: "Entrada/Salida", value: "io" }, { label: "Unit Tests", value: "unit" }]}
                 value={testMode}
@@ -848,6 +892,14 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                   ? "Casos de prueba con stdin/stdout"
                   : "Suite de pruebas ejecutada junto al código del alumno"}
               </Typography>
+              <Box sx={{ ml: "auto", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <Typography sx={{ fontSize: "13px", color: t.text }}>{gradingNote}</Typography>
+                {canGradeWithShown && (
+                  <Button size="small" variant="outlined" disabled={changingMode} onClick={() => handleGradeWith(testMode)}>
+                    Corregir con {testMode === "io" ? "Entrada/Salida" : "Unit Tests"}
+                  </Button>
+                )}
+              </Box>
             </Box>
 
             <Box sx={{ flexGrow: 1, overflow: "auto", padding: "20px" }}>
@@ -857,6 +909,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                   activityId={activityId}
                   ioTests={ioTests}
                   setIoTests={setIoTests}
+                  onAdded={setActivity}
                   t={t}
                   onError={setError}
                 />

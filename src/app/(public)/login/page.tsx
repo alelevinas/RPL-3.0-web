@@ -12,6 +12,7 @@ import { trackEvent } from "@/lib/analytics";
 import FeedbackLink from "@/components/FeedbackLink";
 import * as authService from "@/services/authenticationService";
 import { apiErrorText } from "@/utils/apiErrors";
+import { internalPath } from "@/utils/internalPath";
 
 function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
   return (
@@ -89,7 +90,6 @@ function LoginContent() {
   const state = useAppState();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/courses";
   const { isDark } = useThemeMode();
   const t = isDark ? darkTokens : lightTokens;
 
@@ -112,7 +112,7 @@ function LoginContent() {
       const profile = await authService.getProfile();
       state.set("profile", profile);
       trackEvent("login", { method: "password" });
-      router.push(next);
+      router.push(internalPath(searchParams.get("next")));
     } catch (err: unknown) {
       const apiErr = err as { status?: number; err?: { detail?: string } };
       if (apiErr?.err?.detail === "Email not validated") {
