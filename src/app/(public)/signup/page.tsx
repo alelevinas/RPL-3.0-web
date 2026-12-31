@@ -13,23 +13,25 @@ import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { apiErrorText } from "@/utils/apiErrors";
 
-function FieldLabel({ children }: { children: React.ReactNode }) {
+function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
   return (
-    <Box component="label" sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>
+    <Box component="label" htmlFor={htmlFor} sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>
       {children}
     </Box>
   );
 }
 
-function StyledInput({ type = "text", value, onChange, placeholder, required, autoFocus, t }: {
-  type?: string; value: string; onChange: (v: string) => void;
+function StyledInput({ id, type = "text", autoComplete, value, onChange, placeholder, required, autoFocus, t }: {
+  id: string; type?: string; autoComplete?: string; value: string; onChange: (v: string) => void;
   placeholder?: string; required?: boolean; autoFocus?: boolean; t: typeof lightTokens;
 }) {
   const [focused, setFocused] = useState(false);
   return (
     <Box
       component="input"
+      id={id}
       type={type}
+      autoComplete={autoComplete}
       value={value}
       onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
       placeholder={placeholder}
@@ -113,12 +115,12 @@ export default function SignupPage() {
             )}
 
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-              <Box><FieldLabel>Nombre</FieldLabel><StyledInput value={form.name} onChange={set("name")} required autoFocus t={t} /></Box>
-              <Box><FieldLabel>Apellido</FieldLabel><StyledInput value={form.surname} onChange={set("surname")} required t={t} /></Box>
-              <Box><FieldLabel>Padrón</FieldLabel><StyledInput value={form.student_id} onChange={set("student_id")} required t={t} /></Box>
-              <Box><FieldLabel>Email</FieldLabel><StyledInput type="email" value={form.email} onChange={set("email")} required t={t} /></Box>
-              <Box><FieldLabel>Usuario</FieldLabel><StyledInput value={form.username} onChange={set("username")} required t={t} /></Box>
-              <Box><FieldLabel>Contraseña</FieldLabel><StyledInput type="password" value={form.password} onChange={set("password")} required t={t} /></Box>
+              <Box><FieldLabel htmlFor="signup-name">Nombre</FieldLabel><StyledInput id="signup-name" autoComplete="given-name" value={form.name} onChange={set("name")} required autoFocus t={t} /></Box>
+              <Box><FieldLabel htmlFor="signup-surname">Apellido</FieldLabel><StyledInput id="signup-surname" autoComplete="family-name" value={form.surname} onChange={set("surname")} required t={t} /></Box>
+              <Box><FieldLabel htmlFor="signup-student_id">Padrón</FieldLabel><StyledInput id="signup-student_id" value={form.student_id} onChange={set("student_id")} required t={t} /></Box>
+              <Box><FieldLabel htmlFor="signup-email">Email</FieldLabel><StyledInput id="signup-email" autoComplete="email" type="email" value={form.email} onChange={set("email")} required t={t} /></Box>
+              <Box><FieldLabel htmlFor="signup-username">Usuario</FieldLabel><StyledInput id="signup-username" autoComplete="username" value={form.username} onChange={set("username")} required t={t} /></Box>
+              <Box><FieldLabel htmlFor="signup-password">Contraseña</FieldLabel><StyledInput id="signup-password" autoComplete="new-password" type="password" value={form.password} onChange={set("password")} required t={t} /></Box>
               <UniversitySelect
                 university={form.university} onUniversity={set("university")}
                 degree={form.degree} onDegree={set("degree")}

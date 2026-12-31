@@ -57,11 +57,13 @@ export default function ForgotPasswordPage() {
               </Box>
             )}
             <Box>
-              <Box component="label" sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>
+              <Box component="label" htmlFor="forgot-email" sx={{ display: "block", fontSize: "11px", fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", mb: "6px" }}>
                 Email
               </Box>
               <Box
                 component="input"
+                id="forgot-email"
+                autoComplete="email"
                 type="email"
                 value={email}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}

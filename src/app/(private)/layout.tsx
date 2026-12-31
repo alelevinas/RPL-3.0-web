@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { endSession } from "@/lib/session";
 import { useAppState } from "@/lib/state";
-import { Box } from "@mui/material";
+import { Box, useMediaQuery } from "@mui/material";
 import TopBar from "@/components/TopBar";
 import LoadError from "@/components/LoadError";
 import SideBar from "@/components/SideBar";
@@ -18,6 +18,8 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
   const pathname = usePathname();
   const { isDark } = useThemeMode();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // On a phone the menu goes over the page, so it has to get out of the way.
+  const isNarrow = useMediaQuery("(max-width: 899.95px)");
   const [profileError, setProfileError] = useState<unknown>(null);
   const [profileAttempt, setProfileAttempt] = useState(0);
 
@@ -68,6 +70,14 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
         <SideBar
           open={sidebarOpen}
           permissions={(state.permissions as string[]) || []}
+          onNavigate={() => { if (isNarrow) setSidebarOpen(false); }}
+        />
+      )}
+      {hasSidebar && sidebarOpen && isNarrow && (
+        <Box
+          data-testid="menu-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          sx={{ position: "fixed", inset: "54px 0 0 0", zIndex: 89, background: "rgba(0,0,0,0.35)" }}
         />
       )}
 
@@ -75,7 +85,7 @@ export default function PrivateLayout({ children }: { children: React.ReactNode 
         component="main"
         sx={{
           paddingTop: "54px",
-          paddingLeft: hasSidebar && sidebarOpen ? "220px" : "0px",
+          paddingLeft: hasSidebar && sidebarOpen && !isNarrow ? "220px" : "0px",
           transition: "padding-left 0.22s cubic-bezier(0.4,0,0.2,1)",
         }}
       >

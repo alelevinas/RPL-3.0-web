@@ -7,7 +7,7 @@ Next.js frontend for the RPL platform. Students browse courses, solve coding act
 ## Stack
 
 - **Node.js 22**, **Next.js 15** (App Router), **React 19**, **TypeScript 5.9**
-- **MUI v7** (`@mui/material`, `@mui/icons-material`, `@mui/lab`, `@mui/x-date-pickers`)
+- **MUI v7** (`@mui/material`, `@mui/icons-material`)
 - **Monaco Editor** via `@monaco-editor/react` (dynamic import to avoid SSR)
 - **ESLint 9** with `eslint-config-next`
 

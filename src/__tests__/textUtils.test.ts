@@ -23,6 +23,12 @@ describe("plainText", () => {
   it("leaves names with underscores and arithmetic alone", () => {
     expect(plainText("usar mi_func_larga con 2 * 3 * 4")).toBe("usar mi_func_larga con 2 * 3 * 4");
   });
+  it("drops the lines and is quick with very long ones", () => {
+    expect(plainText("uno\n---\n| :--- | ---: |\ndos -- tres")).toBe("uno dos -- tres");
+    const start = performance.now();
+    for (const strange of ["-".repeat(50_000) + "x", "- ".repeat(25_000) + "x", "<a".repeat(25_000), "[".repeat(50_000), " ".repeat(50_000) + "x"]) plainText(strange);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
   it("accepts an empty description", () => {
     expect(plainText(null)).toBe("");
   });
