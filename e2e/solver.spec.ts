@@ -10,6 +10,7 @@
  * API endpoints directly with the runner key to simulate execution.
  */
 
+import { randomBytes } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import {
   apiLogin,
@@ -67,6 +68,30 @@ test.describe("Solver page", () => {
     // Code editor area should be present
     // Monaco is downloaded from a CDN on first use, which can be slow on a cold dev server.
     await expect(page.locator(".monaco-editor").first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("submitting too much code says so and keeps it in the editor", async ({ page }) => {
+    await injectToken(page, token);
+    await page.goto(`/courses/${courseId}/activities/${activityId}`);
+    const editor = page.locator(".monaco-editor").first();
+    await expect(editor).toBeVisible({ timeout: 30_000 });
+    await editor.click();
+    await page.keyboard.press("Control+End");
+    // Random, so that compressing it doesn't make it fit in 64 KB.
+    const lines = Array.from({ length: 1500 }, () => "# " + randomBytes(48).toString("base64"));
+    // Pasted: typing this much takes the editor more than a minute.
+    await page.evaluate((text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", text);
+      document.activeElement!.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    }, "\n" + lines.join("\n") + "\n# FIN");
+    await expect(editor.getByText("# FIN")).toBeVisible();
+
+    const answer = page.waitForResponse((r) => r.url().endsWith("/submissions") && r.request().method() === "POST");
+    await page.getByRole("button", { name: /entregar/i }).click();
+    expect((await answer).status()).toBe(413);
+    await expect(page.getByRole("alert").filter({ hasText: "El contenido es demasiado grande" })).toBeVisible();
+    await expect(editor.getByText("# FIN")).toBeVisible();
   });
 
   test("submitting code triggers SSE and shows result in Resultados tab", async ({

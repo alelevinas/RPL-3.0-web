@@ -75,9 +75,9 @@ change `package-lock.json`; restore it before committing.
 
 ```bash
 npx tsc --noEmit
-npm test                                          # Vitest, 102 tests in December 2026
+npm test                                          # Vitest, 116 tests in December 2026
 npx vitest run src/__tests__/calendar.test.ts     # one file
-E2E_REAL_RUNNER=1 npx playwright test             # 32 browser tests, about 3 minutes
+E2E_REAL_RUNNER=1 npx playwright test             # 34 browser tests, about 3 minutes
 npx playwright test teacher -g "unit tests"       # one of them
 ```
 
@@ -132,8 +132,8 @@ NEXT_PUBLIC_ACTIVITIES_API_BASE_URL=http://localhost:8001/api/v3
 
 ## Conventions
 
-- The interface is in Rioplatense Spanish ("Ingresá", "Guardá"), also the errors: don't show the API's
-  English messages. Code, commits and PRs are in English.
+- The interface is in Rioplatense Spanish ("Ingresá", "Guardá"), also the errors. Show a failed request with
+  `apiErrorText` from `src/utils/apiErrors.ts`; if the API's message is in English, translate it there. Code, commits and PRs are in English.
 - Every action says how it ended: a message when it saved, an error when it didn't. Ask first before
   anything that can't be undone.
 - Colors come from `src/theme/tokens.ts`, which has a light and a dark version of each.

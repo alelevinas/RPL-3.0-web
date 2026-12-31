@@ -10,6 +10,7 @@ import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import CheckIcon from "@mui/icons-material/Check";
+import { apiErrorText } from "@/utils/apiErrors";
 
 const AVATAR_COLORS = ["#005BAA", "#16A34A", "#C47F00", "#DC2626", "#7C3AED"];
 
@@ -47,8 +48,8 @@ export default function ProfilePage() {
       state.set("profile", updated);
       setSaveState("saved");
       setTimeout(() => setSaveState("idle"), 2000);
-    } catch {
-      setError("Error al guardar el perfil");
+    } catch (err) {
+      setError(apiErrorText(err, "Error al guardar el perfil"));
       setSaveState("idle");
     }
   };

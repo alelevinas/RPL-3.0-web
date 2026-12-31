@@ -11,6 +11,7 @@ import UniversitySelect from "@/components/UniversitySelect";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
+import { apiErrorText } from "@/utils/apiErrors";
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -63,6 +64,15 @@ export default function SignupPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // The same rules as the users API.
+    if (!/^[a-zA-Z0-9_-]{3,50}$/.test(form.username)) {
+      setError("El usuario tiene que tener entre 3 y 50 caracteres: letras sin acentos, números, guiones y guiones bajos.");
+      return;
+    }
+    if (form.password.length < 5) {
+      setError("La contraseña tiene que tener al menos 5 caracteres.");
+      return;
+    }
     setError("");
     setLoading(true);
     try {
@@ -71,8 +81,7 @@ export default function SignupPage() {
       setSuccess(true);
       setTimeout(() => router.push("/login"), 3000);
     } catch (err: unknown) {
-      const e = err as { err?: { detail?: string } };
-      setError(e?.err?.detail || "Error al crear la cuenta");
+      setError(apiErrorText(err, "Error al crear la cuenta"));
     } finally {
       setLoading(false);
     }

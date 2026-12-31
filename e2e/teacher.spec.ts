@@ -73,6 +73,14 @@ test("edits a category, and an activity's tests, and deletes the activity", asyn
   await expect(page.getByRole("cell", { name: "dos" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "uno" })).toHaveCount(0);
 
+  // The API says why it doesn't save a test this long, and the text stays to be shortened.
+  const tooLong = "x".repeat(70_000);
+  await page.getByRole("button", { name: "Editar t1" }).click();
+  await page.getByPlaceholder("stdout…").fill(tooLong);
+  await page.getByRole("button", { name: "Guardar test" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "La salida esperada de la prueba supera el largo máximo." })).toBeVisible();
+  await expect(page.getByPlaceholder("stdout…")).toHaveValue(tooLong);
+
   await page.goto(`/courses/${courseId}/activities`);
   await expect(page.getByRole("link", { name: `Act ${stamp}` })).toContainText("Hacé esto"); // no Markdown marks
   await page.getByRole("button", { name: `Editar la categoría Cat ${stamp}` }).click();
