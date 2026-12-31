@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as submissionsService from "@/services/submissionsService";
 import * as requestModule from "@/lib/request";
 
@@ -88,22 +88,77 @@ describe("watchStatus", () => {
       },
     }));
 
-  it("reports a server timeout as reason 'timeout'", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      streamOf('event: timeout\ndata: {"detail": "Timed out waiting for result"}\n\n'),
-    ));
-    const onError = vi.fn();
-    submissionsService.watchStatus(1, 2, vi.fn(), vi.fn(), onError);
-    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith("timeout"));
-    vi.unstubAllGlobals();
+  const event = (name: string, data: object) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+  const watch = () => {
+    const on = { onStatus: vi.fn(), onResult: vi.fn(), onSlow: vi.fn(), onLost: vi.fn() };
+    return { ...on, controller: submissionsService.watchStatus(1, 2, on) };
+  };
+
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it.each([
+    ["the connection closes without a result", () => Promise.resolve(streamOf(event("status", { status: "ENQUEUED" })))],
+    ["the API stops waiting", () => Promise.resolve(streamOf(event("timeout", { detail: "Timed out" })))],
+    ["the API is restarting", () => Promise.resolve(new Response("", { status: 503 }))],
+    ["there is no network", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("connects again when %s", async (_, first) => {
+    const fetch = vi.fn().mockImplementationOnce(first)
+      .mockImplementation(() => Promise.resolve(streamOf(event("result", { id: 2 }))));
+    vi.stubGlobal("fetch", fetch);
+    const { onResult, onLost } = watch();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(onResult).toHaveBeenCalledExactlyOnceWith({ id: 2 });
+    expect(onLost).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("reports a failed stream request as reason 'error'", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 503 })));
-    const onError = vi.fn();
-    submissionsService.watchStatus(1, 2, vi.fn(), vi.fn(), onError);
-    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith("error"));
-    vi.unstubAllGlobals();
+  it("connects again when nothing arrives for a while", async () => {
+    const silent = (_: string, { signal }: RequestInit) => new Promise((__, reject) => {
+      signal!.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
+    });
+    const fetch = vi.fn().mockImplementationOnce(silent)
+      .mockImplementation(() => Promise.resolve(streamOf(event("result", { id: 2 }))));
+    vi.stubGlobal("fetch", fetch);
+    const { onResult } = watch();
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(onResult).toHaveBeenCalledOnce();
+  });
+
+  it("says when it takes long, once, and keeps waiting", async () => {
+    let done = false;
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(
+      streamOf(done ? event("result", { id: 2 }) : event("status", { status: "ENQUEUED" })),
+    )));
+    const { onSlow, onResult } = watch();
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(onSlow).toHaveBeenCalledOnce();
+    expect(onResult).not.toHaveBeenCalled();
+    done = true;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onResult).toHaveBeenCalledOnce();
+  });
+
+  it("stops when the API refuses", async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response("", { status: 403 })));
+    vi.stubGlobal("fetch", fetch);
+    const { onLost, onSlow } = watch();
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(onLost).toHaveBeenCalledOnce();
+    expect(onSlow).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing more once it is stopped", async () => {
+    const fetch = vi.fn(() => Promise.resolve(streamOf(event("status", { status: "ENQUEUED" }))));
+    vi.stubGlobal("fetch", fetch);
+    const { controller, onSlow } = watch();
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(onSlow).not.toHaveBeenCalled();
   });
 });
 

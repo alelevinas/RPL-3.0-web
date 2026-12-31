@@ -39,61 +39,107 @@ export const get = (courseId: number, activityId: number, submissionId: number):
 export const reprocessAll = () =>
   request({ url: `${BASE}/submissions/reprocessAll`, method: "POST" });
 
+type StreamEnd = "result" | "refused" | "closed" | "failed";
+
+const SLOW_AFTER_MS = 90_000;
+// The API sends something at least every 15 seconds.
+const SILENCE_LIMIT_MS = 45_000;
+const FIRST_RETRY_MS = 1_000;
+const LAST_RETRY_MS = 15_000;
+
+async function readStatusStream(
+  url: string,
+  signal: AbortSignal,
+  onStatus: (status: string) => void,
+  onResult: (result: SubmissionResult) => void,
+): Promise<StreamEnd> {
+  const attempt = new AbortController();
+  const stop = () => attempt.abort();
+  signal.addEventListener("abort", stop);
+  let silence = setTimeout(stop, SILENCE_LIMIT_MS);
+  try {
+    const stored = localStorage.getItem("rpl_token");
+    const token = stored ? JSON.parse(stored) : null;
+    const res = await fetch(url, {
+      headers: token?.accessToken ? { Authorization: `${token.tokenType} ${token.accessToken}` } : {},
+      signal: attempt.signal,
+    });
+    if ([401, 403, 404].includes(res.status)) return "refused";
+    if (!res.ok || !res.body) return "failed";
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return "closed";
+      clearTimeout(silence);
+      silence = setTimeout(stop, SILENCE_LIMIT_MS);
+      buffer += decoder.decode(value, { stream: true });
+
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary !== -1) {
+        const block = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf("\n\n");
+        let eventType = "message";
+        let data = "";
+        for (const line of block.split("\n")) {
+          if (line.startsWith("event: ")) eventType = line.slice(7).trim();
+          else if (line.startsWith("data: ")) data = line.slice(6).trim();
+        }
+        if (eventType === "error") return "refused";
+        if (!data || (eventType !== "status" && eventType !== "result")) continue;
+        let parsed;
+        try { parsed = JSON.parse(data); } catch { continue; }
+        if (signal.aborted) return "closed";
+        if (eventType === "result") { onResult(parsed as SubmissionResult); return "result"; }
+        onStatus(parsed.status);
+      }
+    }
+  } catch {
+    return "failed";
+  } finally {
+    clearTimeout(silence);
+    signal.removeEventListener("abort", stop);
+    attempt.abort();
+  }
+}
+
+/**
+ * Follows a submission until its result arrives. The connection can close before that (the load
+ * balancer cuts it, the API restarts, the wifi drops), so it connects again until there is a result.
+ */
 export function watchStatus(
   courseId: number,
   submissionId: number,
-  onStatus: (status: string) => void,
-  onResult: (result: SubmissionResult) => void,
-  onError: (reason: "timeout" | "error") => void,
+  { onStatus, onResult, onSlow, onLost }: {
+    onStatus: (status: string) => void;
+    onResult: (result: SubmissionResult) => void;
+    /** It is taking longer than usual. It keeps waiting. */
+    onSlow: () => void;
+    /** The API doesn't let this user follow it, so the result won't arrive. */
+    onLost: () => void;
+  },
 ): AbortController {
   const controller = new AbortController();
-  const stored = typeof window !== "undefined" ? localStorage.getItem("rpl_token") : null;
-  const token = stored ? JSON.parse(stored) : null;
+  const { signal } = controller;
   const url = `${BASE}/courses/${courseId}/submissions/${submissionId}/stream`;
+  const slow = setTimeout(onSlow, SLOW_AFTER_MS);
+  signal.addEventListener("abort", () => clearTimeout(slow));
 
   (async () => {
-    try {
-      const res = await fetch(url, {
-        headers: token?.accessToken
-          ? { Authorization: `${token.tokenType} ${token.accessToken}` }
-          : {},
-        signal: controller.signal,
-      });
-
-      if (!res.ok || !res.body) { onError("error"); return; }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let boundary = buffer.indexOf("\n\n");
-        while (boundary !== -1) {
-          const block = buffer.slice(0, boundary);
-          buffer = buffer.slice(boundary + 2);
-          let eventType = "message";
-          let data = "";
-          for (const line of block.split("\n")) {
-            if (line.startsWith("event: ")) eventType = line.slice(7).trim();
-            else if (line.startsWith("data: ")) data = line.slice(6).trim();
-          }
-          if (data) {
-            try {
-              const parsed = JSON.parse(data);
-              if (eventType === "status") onStatus(parsed.status);
-              else if (eventType === "result") onResult(parsed as SubmissionResult);
-              else if (eventType === "timeout" || eventType === "error") onError(eventType);
-            } catch { /* malformed SSE data */ }
-          }
-          boundary = buffer.indexOf("\n\n");
-        }
+    let retryMs = FIRST_RETRY_MS;
+    while (!signal.aborted) {
+      const end = await readStatusStream(url, signal, onStatus, onResult);
+      if (signal.aborted) return;
+      if (end === "result" || end === "refused") {
+        clearTimeout(slow);
+        if (end === "refused") onLost();
+        return;
       }
-    } catch (err: unknown) {
-      if (err instanceof Error && err.name !== "AbortError") onError("error");
+      retryMs = end === "closed" ? FIRST_RETRY_MS : Math.min(retryMs * 2, LAST_RETRY_MS);
+      await new Promise((resolve) => setTimeout(resolve, retryMs));
     }
   })();
 

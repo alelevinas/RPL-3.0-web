@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { filesFromSubmission, newestFirst } from "@/utils/submissions";
+import { filesFromSubmission, isStillWaiting, newestFirst, withSubmission } from "@/utils/submissions";
 import type { SubmissionResult } from "@/types";
 
 const sub = (id: number, submission_date: string) => ({ id, submission_date }) as SubmissionResult;
@@ -13,6 +13,27 @@ describe("newestFirst", () => {
   it("uses the id for submissions sent in the same second", () => {
     const at = "2026-12-28T13:39:16";
     expect(newestFirst([sub(1, at), sub(2, at)]).map((s) => s.id)).toEqual([2, 1]);
+  });
+});
+
+describe("withSubmission", () => {
+  it("replaces the older version of the submission, or adds it", () => {
+    const list = [sub(2, "2026-12-28T13:39:20"), sub(1, "2026-12-28T13:39:16")];
+    const graded = { ...list[0], submission_status: "SUCCESS" } as SubmissionResult;
+    expect(withSubmission(list, graded)).toEqual([graded, list[1]]);
+    expect(withSubmission(list, sub(3, "2026-12-28T13:39:30")).map((s) => s.id)).toEqual([3, 2, 1]);
+  });
+});
+
+describe("isStillWaiting", () => {
+  const now = Date.parse("2026-12-28T14:00:00Z");
+  it.each([
+    ["ENQUEUED", "2026-12-28T13:59:00", true],
+    ["PROCESSING", "2026-12-28T13:30:00", true],
+    ["SUCCESS", "2026-12-28T13:59:00", false],
+    ["PENDING", "2020-05-01T10:00:00", false], // some never got a result
+  ])("%s sent at %s: %s", (submission_status, date, expected) => {
+    expect(isStillWaiting({ ...sub(1, date), submission_status } as SubmissionResult, now)).toBe(expected);
   });
 });
 

@@ -78,9 +78,9 @@ change `package-lock.json`; restore it before committing.
 
 ```bash
 npx tsc --noEmit
-npm test                                          # Vitest, 132 tests in December 2026
+npm test                                          # Vitest, 147 tests in December 2026
 npx vitest run src/__tests__/calendar.test.ts     # one file
-E2E_REAL_RUNNER=1 npx playwright test             # 40 browser tests, about 3 minutes
+E2E_REAL_RUNNER=1 npx playwright test             # 44 browser tests, about 3 minutes
 npx playwright test teacher -g "unit tests"       # one of them
 scripts/check-image.sh                            # after changing the Dockerfile, the port or the dependencies
 ```
@@ -142,6 +142,10 @@ NEXT_PUBLIC_ACTIVITIES_API_BASE_URL=http://localhost:8001/api/v3
   anything that can't be undone.
 - Colors come from `src/theme/tokens.ts`, which has a light and a dark version of each.
 - Check permissions with `hasPermission` from `src/utils/permissions.ts`, not with role names.
+- Never lose what a person wrote. The code a student hasn't sent is kept in the browser
+  (`src/utils/drafts.ts`), and a page that couldn't load its data shows an error, not an empty editor.
+- The live result's connection can close at any moment. `watchStatus` connects again until the result
+  arrives; don't treat a closed connection as an answer.
 - The code for a submission's status is in `src/utils/submissionStatus.ts`. Use it, so every page says the
   same.
 

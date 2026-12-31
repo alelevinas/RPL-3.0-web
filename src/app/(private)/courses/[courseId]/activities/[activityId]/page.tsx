@@ -20,7 +20,8 @@ import remarkGfm from "remark-gfm";
 import { markdownTableSx } from "@/theme/markdown";
 import type { Activity, FilesMetadata, SubmissionResult } from "@/types";
 import { hasPermission } from "@/utils/permissions";
-import { filesFromSubmission } from "@/utils/submissions";
+import { filesFromSubmission, isStillWaiting, sameFiles, withSubmission } from "@/utils/submissions";
+import { readDraft, removeDraft, saveDraft } from "@/utils/drafts";
 import { submissionStatus } from "@/utils/submissionStatus";
 import { apiErrorText } from "@/utils/apiErrors";
 
@@ -46,14 +47,15 @@ function LangBadge({ lang }: { lang: string }) {
 
 // ─── Waiting for the result ────────────────────────────────────────────────────
 
-function waitingText(sending: boolean, status: string | null): { title: string; detail: string } {
+function waitingText(sending: boolean, status: string | null, slow: boolean): { title: string; detail: string } {
   if (sending) return { title: "Enviando tu entrega…", detail: "Un momento." };
+  if (slow) return { title: "Está tardando más de lo habitual", detail: "Podés seguir trabajando: cuando esté el resultado, va a aparecer acá y en el Historial." };
   if (status === "PROCESSING") return { title: "Ejecutando las pruebas…", detail: "Esto puede tardar unos segundos." };
   return { title: "Entrega enviada", detail: "Está en cola, esperando su turno para ejecutarse." };
 }
 
-function WaitingForResult({ sending, status, t }: { sending: boolean; status: string | null; t: typeof lightTokens }) {
-  const { title, detail } = waitingText(sending, status);
+function WaitingForResult({ sending, status, slow, t }: { sending: boolean; status: string | null; slow: boolean; t: typeof lightTokens }) {
+  const { title, detail } = waitingText(sending, status, slow);
   return (
     <Box
       role="status"
@@ -65,8 +67,6 @@ function WaitingForResult({ sending, status, t }: { sending: boolean; status: st
     </Box>
   );
 }
-
-type SubmissionStatus = string | null;
 
 // ─── Right panel tabs ─────────────────────────────────────────────────────────
 
@@ -153,8 +153,12 @@ export default function SolveActivityPage() {
   const [files, setFiles] = useState<Record<string, string>>({});
   const [filesMetadata, setFilesMetadata] = useState<FilesMetadata>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [liveStatus, setLiveStatus] = useState<SubmissionStatus>(null);
+  // A submission was sent and its result has not arrived. After a while, `slow`: another one can be sent.
+  const [watching, setWatching] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const [submissions, setSubmissions] = useState<SubmissionResult[]>([]);
   const [selectedSub, setSelectedSub] = useState<SubmissionResult | null>(null);
   const [activeTab, setActiveTab] = useState<RightTab>("problema");
@@ -165,31 +169,114 @@ export default function SolveActivityPage() {
   const [leavingTo, setLeavingTo] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
+  const userId = state.profile?.id;
   // The editor's files when last opened, loaded or sent: anything else is work that would be lost.
   const savedFiles = useRef<Record<string, string>>({});
+  const latestFiles = useRef<Record<string, string>>({});
+  const startingFiles = useRef<Record<string, string>>({});
+  const draftKept = useRef(false);
+  const [draftRestored, setDraftRestored] = useState(false);
   const [filesToLoad, setFilesToLoad] = useState<Record<string, string> | null>(null);
-  const sseRef = useRef<AbortController | null>(null);
+  const watcher = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
 
   useEffect(() => {
-    return () => { sseRef.current?.abort(); sseRef.current = null; };
+    mounted.current = true;
+    return () => { mounted.current = false; };
   }, []);
 
-  useEffect(() => {
-    Promise.all([
-      activitiesService.get(courseId, activityId),
-      submissionsService.getAll(courseId, activityId).catch(() => []),
-    ]).then(([act, subs]) => {
+  const hasUnsentChanges = () => !sameFiles(latestFiles.current, savedFiles.current);
+
+  const updateDraft = useCallback(() => {
+    if (userId === undefined) return;
+    if (sameFiles(latestFiles.current, savedFiles.current)) {
+      removeDraft(userId, activityId);
+      setDraftRestored(false);
+    } else {
+      draftKept.current = saveDraft(userId, activityId, latestFiles.current);
+    }
+  }, [userId, activityId]);
+
+  const editFiles = (next: Record<string, string>) => {
+    latestFiles.current = next;
+    setFiles(next);
+    updateDraft();
+  };
+
+  const startWatching = useCallback((submissionId: number, language: string) => {
+    watcher.current?.abort();
+    setWatching(true);
+    setSlow(false);
+    watcher.current = submissionsService.watchStatus(courseId, submissionId, {
+      onStatus: setLiveStatus,
+      onResult: (result) => {
+        if (result.ai_hint) trackEvent("hint_shown", { language, submission_status: result.submission_status });
+        setWatching(false);
+        setLiveStatus(result.submission_status);
+        setSubmissions((prev) => withSubmission(prev, result));
+        setSelectedSub(result);
+        setActiveTab("resultados");
+      },
+      onSlow: () => {
+        trackEvent("result_timeout", { language, reason: "timeout" });
+        setSlow(true);
+      },
+      onLost: () => {
+        trackEvent("result_timeout", { language, reason: "error" });
+        setWatching(false);
+        setLiveStatus(null);
+        setWarning("No pudimos seguir tu entrega. Recargá la página para ver el resultado.");
+      },
+    });
+  }, [courseId]);
+
+  // Waits for the profile, which the draft needs.
+  const load = useCallback(async (isCurrent: () => boolean) => {
+    if (userId === undefined) return;
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [act, subs] = await Promise.all([
+        activitiesService.get(courseId, activityId),
+        submissionsService.getAll(courseId, activityId).catch(() => null),
+      ]);
+      const raw = await activitiesService.getStartingFilesForStudent(courseId, act.starting_rplfile_id);
+      if (!isCurrent()) return;
+      const { files: starting, filesMetadata: metadata } = activitiesService.parseStudentFiles(act, raw);
+      const draft = readDraft(userId, activityId);
+      const opened = draft ? filesFromSubmission(draft, starting, metadata) : starting;
+      startingFiles.current = starting;
+      savedFiles.current = starting;
+      latestFiles.current = opened;
+      draftKept.current = !!draft;
       setActivity(act);
-      setSubmissions(subs);
-      if (subs.length > 0) setSelectedSub(subs[0]);
-      return activitiesService.getStartingFilesForStudent(courseId, act.starting_rplfile_id)
-        .then((raw) => activitiesService.parseStudentFiles(act, raw));
-    }).then(({ files, filesMetadata }) => {
-      setFiles(files);
-      savedFiles.current = files;
-      setFilesMetadata(filesMetadata);
-    }).finally(() => setLoading(false));
-  }, [courseId, activityId]);
+      setFiles(opened);
+      setFilesMetadata(metadata);
+      setDraftRestored(!sameFiles(opened, starting));
+      setSubmissions(subs ?? []);
+      if (!subs) setWarning("No pudimos cargar tus entregas anteriores. Recargá la página para verlas.");
+      const last = subs?.[0];
+      if (last && isStillWaiting(last)) {
+        setLiveStatus(last.submission_status);
+        setActiveTab("resultados");
+        startWatching(last.id, act.language);
+      } else if (last) {
+        setSelectedSub(last);
+      }
+    } catch (err: unknown) {
+      if (!isCurrent()) return;
+      setLoadError((err as { status?: number })?.status === 404
+        ? "Actividad no encontrada."
+        : "No pudimos cargar la actividad. Revisá tu conexión y probá de nuevo.");
+    }
+    setLoading(false);
+  }, [courseId, activityId, userId, startWatching]);
+
+  useEffect(() => {
+    let current = true;
+    load(() => current);
+    return () => { current = false; watcher.current?.abort(); };
+  }, [load]);
 
   // The rest of the category, to move on without going back to the list.
   const categoryId = activity?.category_id;
@@ -203,58 +290,36 @@ export default function SolveActivityPage() {
       .catch(() => {});
   }, [courseId, activityId, categoryId]);
 
-  const startWatchingSubmission = useCallback((submissionId: number) => {
-    sseRef.current?.abort();
-    const controller = submissionsService.watchStatus(
-      courseId,
-      submissionId,
-      (s) => setLiveStatus(s as SubmissionStatus),
-      async (result) => {
-        sseRef.current = null;
-        if (result.ai_hint && activity) {
-          trackEvent("hint_shown", { language: activity.language, submission_status: result.submission_status });
-        }
-        setLiveStatus(result.submission_status as SubmissionStatus);
-        setSelectedSub(result);
-        setActiveTab("resultados");
-        const subs = await submissionsService.getAll(courseId, activityId);
-        setSubmissions(subs);
-      },
-      (reason) => {
-        sseRef.current = null;
-        if (activity) trackEvent("result_timeout", { language: activity.language, reason });
-        setLiveStatus(null);
-        setWarning("La entrega está tardando más de lo esperado. Revisá más tarde.");
-      },
-    );
-    sseRef.current = controller;
-  }, [courseId, activityId, activity]);
-
   const handleSubmit = async () => {
+    if (!activity) return;
+    const sent = files;
     setSubmitting(true);
     setError("");
     setLiveStatus("ENQUEUED");
     // Show the wait where the result will appear, without the previous result under it.
-    const previous = { tab: activeTab, sub: selectedSub };
+    const previous = { tab: activeTab, sub: selectedSub, status: liveStatus };
     setSelectedSub(null);
     setActiveTab("resultados");
+    let submissionId: number;
     try {
-      const result = await submissionsService.submit(courseId, activityId, files);
-      savedFiles.current = files;
-      if (activity) {
-        trackEvent("submission_sent", { language: activity.language, test_type: activity.is_io_tested ? "io" : "unit" });
-      }
-      const subs = await submissionsService.getAll(courseId, activityId);
-      setSubmissions(subs);
-      startWatchingSubmission(result.id);
+      submissionId = (await submissionsService.submit(courseId, activityId, sent)).id;
     } catch (err: unknown) {
       setError(apiErrorText(err, "Error al enviar la solución"));
-      setLiveStatus(null);
+      setLiveStatus(previous.status);
       setSelectedSub(previous.sub);
       setActiveTab(previous.tab);
-    } finally {
       setSubmitting(false);
+      return;
     }
+    // From here on it was sent: whatever else fails, it must not look like it wasn't.
+    savedFiles.current = sent;
+    updateDraft();
+    trackEvent("submission_sent", { language: activity.language, test_type: activity.is_io_tested ? "io" : "unit" });
+    const subs = await submissionsService.getAll(courseId, activityId).catch(() => null);
+    if (!mounted.current) return;
+    if (subs) setSubmissions(subs);
+    startWatching(submissionId, activity.language);
+    setSubmitting(false);
   };
 
   const handleSelectHistorial = async (sub: SubmissionResult) => {
@@ -268,17 +333,9 @@ export default function SolveActivityPage() {
   };
 
   const loadFiles = (next: Record<string, string>) => {
-    setFiles(next);
     savedFiles.current = next;
+    editFiles(next);
     setFilesToLoad(null);
-  };
-
-  const hasUnsentChanges = () => {
-    const names = Object.keys(files);
-    return (
-      names.length !== Object.keys(savedFiles.current).length ||
-      names.some((name) => files[name] !== savedFiles.current[name])
-    );
   };
 
   const handleLoadSubmission = (submitted: Record<string, string>) => {
@@ -288,7 +345,7 @@ export default function SolveActivityPage() {
   };
 
   const leaveTo = (path: string) => {
-    if (hasUnsentChanges()) setLeavingTo(path);
+    if (hasUnsentChanges() && !draftKept.current) setLeavingTo(path);
     else router.push(path);
   };
 
@@ -308,7 +365,8 @@ export default function SolveActivityPage() {
     }
   };
 
-  const isProcessing = sseRef.current !== null || submitting;
+  const isProcessing = watching || submitting;
+  const canSubmit = !submitting && (!watching || slow);
 
   if (loading) {
     return (
@@ -318,10 +376,14 @@ export default function SolveActivityPage() {
     );
   }
 
-  if (!activity) {
+  if (loadError || !activity) {
     return (
-      <Box sx={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 150, bgcolor: t.bg }}>
-        <Typography sx={{ color: t.textMuted }}>Actividad no encontrada.</Typography>
+      <Box sx={{ position: "fixed", top: "54px", left: 0, right: 0, bottom: 0, zIndex: 150, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "16px", px: "20px", textAlign: "center", bgcolor: t.bg }}>
+        <Typography role="alert" sx={{ fontSize: "15px", color: t.text }}>{loadError}</Typography>
+        <Box sx={{ display: "flex", gap: "10px" }}>
+          <Button onClick={() => router.push(`/courses/${courseId}/activities`)}>Volver a actividades</Button>
+          <Button variant="contained" onClick={() => load(() => true)}>Reintentar</Button>
+        </Box>
       </Box>
     );
   }
@@ -441,17 +503,17 @@ export default function SolveActivityPage() {
           <Box
             component="button"
             onClick={handleSubmit}
-            disabled={isProcessing}
+            disabled={!canSubmit}
             sx={{
-              background: isProcessing ? t.surface2 : t.blue,
-              color: isProcessing ? t.textMuted : "#fff",
+              background: canSubmit ? t.blue : t.surface2,
+              color: canSubmit ? "#fff" : t.textMuted,
               border: "none",
               borderRadius: "8px",
               padding: "8px 18px",
               fontSize: "13.5px",
               fontWeight: 700,
               fontFamily: "inherit",
-              cursor: isProcessing ? "default" : "pointer",
+              cursor: canSubmit ? "pointer" : "default",
               transition: "background 0.12s, color 0.12s",
               flexShrink: 0,
             }}
@@ -464,13 +526,22 @@ export default function SolveActivityPage() {
         <Box sx={{ flex: 1, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, gridTemplateRows: { xs: "minmax(0, 1fr) minmax(0, 1fr)", md: "minmax(0, 1fr)" }, minHeight: 0 }}>
           {/* Left: Monaco editor */}
           <Box sx={{ display: "flex", flexDirection: "column", minHeight: 0, background: "#1E1E2E" }}>
-            <MultipleTabsEditor
-              files={files}
-              language={activity.language}
-              onChange={setFiles}
-              filesMetadata={filesMetadata}
-              height="100%"
-            />
+            {draftRestored && (
+              <Box role="status" sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px", px: "14px", py: "6px", background: t.blueBg, flexShrink: 0 }}>
+                <Typography sx={{ flex: 1, minWidth: 180, fontSize: "13px", color: t.text }}>Recuperamos el código que no habías entregado.</Typography>
+                <Box component="button" onClick={() => setFilesToLoad(startingFiles.current)} sx={outlineButtonSx}>Volver al código inicial</Box>
+                <Box component="button" onClick={() => setDraftRestored(false)} sx={outlineButtonSx}>Entendido</Box>
+              </Box>
+            )}
+            <Box sx={{ flex: 1, minHeight: 0 }}>
+              <MultipleTabsEditor
+                files={files}
+                language={activity.language}
+                onChange={editFiles}
+                filesMetadata={filesMetadata}
+                height="100%"
+              />
+            </Box>
           </Box>
 
           {/* Right: tabbed panel */}
@@ -506,7 +577,7 @@ export default function SolveActivityPage() {
                     </Typography>
                   )}
                   {isProcessing && (
-                    <WaitingForResult sending={submitting} status={liveStatus} t={t} />
+                    <WaitingForResult sending={submitting} status={liveStatus} slow={slow} t={t} />
                   )}
                   {selectedSub && (
                     <SubmissionDetail
@@ -540,7 +611,7 @@ export default function SolveActivityPage() {
         <DialogTitle id="load-code-title">¿Reemplazar tu código?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            Tenés cambios en el editor que no entregaste. Si cargás esta entrega, se pierden.
+            Tenés cambios en el editor que no entregaste. Si los reemplazás, se pierden.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
