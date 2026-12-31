@@ -14,6 +14,7 @@ import { lightTokens, darkTokens } from "@/theme/tokens";
 import CheckIcon from "@mui/icons-material/Check";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import type { Course } from "@/types";
+import { apiErrorText } from "@/utils/apiErrors";
 
 type CourseForm = {
   name: string;
@@ -110,9 +111,7 @@ export default function EditCoursePage() {
       setSaveState("saved");
       setTimeout(() => setSaveState("idle"), 2000);
     } catch (err: unknown) {
-      const e = err as { err?: { detail?: unknown } };
-      const detail = e?.err?.detail;
-      setError(typeof detail === "string" ? detail : "Error al guardar");
+      setError(apiErrorText(err, "Error al guardar"));
       setSaveState("idle");
     }
   };

@@ -23,6 +23,7 @@ import { FILE_DISPLAY_MODE, type FileDisplayMode, type Category, type Activity, 
 import CustomSnackbar from "@/components/CustomSnackbar";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
+import { apiErrorText } from "@/utils/apiErrors";
 
 // ─── Language badge ────────────────────────────────────────────────────────────
 
@@ -150,7 +151,7 @@ function IOTestsPanel({ courseId, activityId, ioTests, setIoTests, t, onError }:
       const updated = await activitiesService.get(courseId, activityId);
       setIoTests(updated.activity_io_tests || []);
       clear();
-    } catch { onError(editingId === null ? "Error al agregar test" : "Error al guardar el test"); }
+    } catch (err) { onError(apiErrorText(err, editingId === null ? "Error al agregar test" : "Error al guardar el test")); }
     finally { setAdding(false); }
   };
 
@@ -475,8 +476,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => setSaveState("idle"), 2000);
     } catch (err: unknown) {
-      const e = err as { err?: { detail?: string } };
-      setError(e?.err?.detail || "Error al guardar");
+      setError(apiErrorText(err, "Error al guardar"));
       setSaveState("idle");
     }
   };
@@ -495,8 +495,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       setNewCatName("");
       setNewCatDesc("");
     } catch (err: unknown) {
-      const e = err as { err?: { detail?: string } };
-      setError(e?.err?.detail || "Error al crear categoría");
+      setError(apiErrorText(err, "Error al crear categoría"));
     } finally {
       setCreatingCat(false);
     }
@@ -904,7 +903,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                         try {
                           await saveUnitTests(activityId);
                           setNotice("Unit tests guardados");
-                        } catch { setError("Error al guardar unit tests"); }
+                        } catch (err) { setError(apiErrorText(err, "Error al guardar unit tests")); }
                       }}
                       sx={{
                         background: t.blue, color: "#fff", border: "none", borderRadius: "7px",

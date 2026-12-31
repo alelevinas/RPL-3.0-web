@@ -22,6 +22,7 @@ import type { Activity, FilesMetadata, SubmissionResult } from "@/types";
 import { hasPermission } from "@/utils/permissions";
 import { filesFromSubmission } from "@/utils/submissions";
 import { submissionStatus } from "@/utils/submissionStatus";
+import { apiErrorText } from "@/utils/apiErrors";
 
 // ─── Language badge (reuse pattern from activities page) ──────────────────────
 
@@ -247,8 +248,7 @@ export default function SolveActivityPage() {
       setSubmissions(subs);
       startWatchingSubmission(result.id);
     } catch (err: unknown) {
-      const e = err as { err?: { detail?: string } };
-      setError(e?.err?.detail || "Error al enviar la solución");
+      setError(apiErrorText(err, "Error al enviar la solución"));
       setLiveStatus(null);
       setSelectedSub(previous.sub);
       setActiveTab(previous.tab);

@@ -11,6 +11,7 @@ import UniversitySelect from "@/components/UniversitySelect";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { useUserSearch } from "@/utils/useUserSearch";
+import { apiErrorText } from "@/utils/apiErrors";
 
 type Person = Pick<Student, "id" | "name" | "surname" | "username">;
 const personLabel = (p: Person) => `${p.name} ${p.surname} (${p.username})`;
@@ -48,8 +49,7 @@ export default function NewCourseForm({ source }: { source?: Course }) {
       else await coursesService.create(data);
       router.push("/courses");
     } catch (err: unknown) {
-      const detail = (err as { err?: { detail?: unknown } })?.err?.detail;
-      setError(typeof detail === "string" ? detail : source ? "Error al clonar el curso" : "Error al crear el curso");
+      setError(apiErrorText(err, source ? "Error al clonar el curso" : "Error al crear el curso"));
       setSaving(false);
     }
   };

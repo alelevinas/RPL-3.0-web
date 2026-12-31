@@ -11,6 +11,7 @@ import { lightTokens, darkTokens } from "@/theme/tokens";
 import { trackEvent } from "@/lib/analytics";
 import FeedbackLink from "@/components/FeedbackLink";
 import * as authService from "@/services/authenticationService";
+import { apiErrorText } from "@/utils/apiErrors";
 
 function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor: string }) {
   return (
@@ -119,7 +120,7 @@ function LoginContent() {
       } else if (apiErr?.status === 401 || apiErr?.status === 404) {
         setError("Usuario o contraseña incorrectos");
       } else {
-        setError(apiErr?.err?.detail || "Usuario o contraseña incorrectos");
+        setError(apiErrorText(err, "Error al ingresar"));
       }
     } finally {
       setLoading(false);

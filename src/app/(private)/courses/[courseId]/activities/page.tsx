@@ -18,6 +18,7 @@ import { activityProgress } from "@/utils/submissionStatus";
 import * as activitiesService from "@/services/activitiesService";
 import type { Activity, Category } from "@/types";
 import { hasPermission } from "@/utils/permissions";
+import { apiErrorText } from "@/utils/apiErrors";
 
 // ─── Language badge ────────────────────────────────────────────────────────────
 
@@ -529,7 +530,7 @@ export default function ActivitiesPage() {
       const saved = await activitiesService.editCategory(courseId, id, { name: name.trim(), description: description ?? "" });
       setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, name: saved.name, description: saved.description } : c)));
       setEditingCategory(null);
-    } catch { setError("Error al guardar la categoría"); }
+    } catch (err) { setError(apiErrorText(err, "Error al guardar la categoría")); }
   };
 
   if (loading) {
