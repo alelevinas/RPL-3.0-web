@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+import { usePathname } from "next/navigation";
 import Script from "next/script";
 
 /**
@@ -6,9 +10,13 @@ import Script from "next/script";
  *
  * Page changes inside the app are counted by GA4 itself ("page changes based on browser history
  * events", on by default in the stream's enhanced measurement), as with the old app's tag.
+ *
+ * It sends the address of every page, also when going back. The links in our emails open /user/... with a
+ * token that changes the person's password, so a visit that starts there isn't measured until the next load.
  */
 export default function GoogleAnalytics({ measurementId }: { measurementId?: string }) {
-  if (!measurementId) return null;
+  const [firstPath] = useState(usePathname());
+  if (!measurementId || firstPath.startsWith("/user/")) return null;
   return (
     <>
       <Script

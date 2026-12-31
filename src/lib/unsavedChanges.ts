@@ -8,6 +8,9 @@ let unsaved = false;
 /** Asks before losing what is written and not saved. */
 export const mayLeave = () => !unsaved || window.confirm("Hay cambios sin guardar. ¿Salir igual y perderlos?");
 
+/** After the person accepts losing it, so that the browser doesn't ask again. */
+export const discardChanges = () => { unsaved = false; };
+
 // The back button. Browsers call these in the order they were added, and Next's changes the page, so this
 // one is added when the app loads: state.tsx, which every page uses, imports this file.
 if (typeof window !== "undefined") {
@@ -32,7 +35,7 @@ export function useUnsavedChanges(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return;
     unsaved = true;
-    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onUnload = (e: BeforeUnloadEvent) => { if (unsaved) e.preventDefault(); };
     window.addEventListener("beforeunload", onUnload);
     return () => {
       unsaved = false;

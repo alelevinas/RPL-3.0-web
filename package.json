@@ -25,16 +25,14 @@
     "date-fns": "^4.1.0",
     "github-markdown-css": "^5.8.0",
     "lodash": "^4.17.21",
-    "next": "^15.3.0",
+    "next": "^15.5.31",
     "react": "^19.1.0",
     "react-calendar-heatmap": "^1.9.0",
     "react-chartjs-2": "^5.3.0",
-    "react-diff-viewer-continued": "^4.0.0",
     "react-dom": "^19.1.0",
     "react-markdown": "^9.0.0",
     "react-tooltip": "^5.28.0",
-    "remark-gfm": "^4.0.0",
-    "showdown": "^2.0.0"
+    "remark-gfm": "^4.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
@@ -48,7 +46,7 @@
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^5.1.4",
     "eslint": "^9.0.0",
-    "eslint-config-next": "^15.3.0",
+    "eslint-config-next": "^15.5.31",
     "jsdom": "^28.1.0",
     "playwright": "^1.59.1",
     "typescript": "^5.7.0",

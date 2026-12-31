@@ -5,11 +5,13 @@ const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("request on 401", () => {
+  const replace = vi.fn();
   const originalLocation = window.location;
 
   beforeEach(() => {
     localStorage.clear();
-    Object.defineProperty(window, "location", { configurable: true, value: { href: "/somewhere" } });
+    Object.defineProperty(window, "location", { configurable: true, value: { href: "/somewhere", replace } });
+    replace.mockReset();
   });
 
   afterEach(() => {
@@ -24,7 +26,7 @@ describe("request on 401", () => {
       status: 401,
       err: { detail: "Invalid credentials" },
     });
-    expect(window.location.href).toBe("/somewhere");
+    expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem("sessionExpired")).toBeNull();
   });
 
@@ -33,7 +35,7 @@ describe("request on 401", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(401, { detail: "Token expired" })));
 
     await expect(request({ url: "/courses", method: "GET" })).rejects.toMatchObject({ status: 401 });
-    expect(window.location.href).toBe("/login");
+    expect(replace).toHaveBeenCalledWith("/login");
     expect(localStorage.getItem("rpl_token")).toBeNull();
     expect(localStorage.getItem("sessionExpired")).toBe("true");
   });

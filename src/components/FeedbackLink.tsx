@@ -17,8 +17,13 @@ export default function FeedbackLink({ children, ...props }: Props) {
   if (!template) return null;
 
   const username = (state.profile as { username?: string } | null | undefined)?.username;
+  // Google Analytics records the address of the links to other sites, so the username isn't in it.
+  const openWithUsername = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.open(feedbackFormUrl(template, pathname, username), "_blank", "noopener,noreferrer");
+  };
   return (
-    <Box component="a" href={feedbackFormUrl(template, pathname, username)} target="_blank" rel="noopener noreferrer" {...props}>
+    <Box component="a" href={feedbackFormUrl(template, pathname)} onClick={openWithUsername} target="_blank" rel="noopener noreferrer" {...props}>
       {children}
     </Box>
   );

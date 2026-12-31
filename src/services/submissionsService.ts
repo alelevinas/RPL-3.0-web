@@ -1,4 +1,5 @@
 import { request } from "@/lib/request";
+import { currentToken } from "@/lib/session";
 import { parseStartingFiles } from "@/services/activitiesService";
 import { newestFirst } from "@/utils/submissions";
 import type { SubmissionResult } from "@/types";
@@ -58,10 +59,9 @@ async function readStatusStream(
   signal.addEventListener("abort", stop);
   let silence = setTimeout(stop, SILENCE_LIMIT_MS);
   try {
-    const stored = localStorage.getItem("rpl_token");
-    const token = stored ? JSON.parse(stored) : null;
+    const token = currentToken();
     const res = await fetch(url, {
-      headers: token?.accessToken ? { Authorization: `${token.tokenType} ${token.accessToken}` } : {},
+      headers: token ? { Authorization: `${token.tokenType} ${token.accessToken}` } : {},
       signal: attempt.signal,
     });
     if ([401, 403, 404].includes(res.status)) return "refused";

@@ -1,11 +1,9 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { currentToken, startSession, watchSession, type Token } from "@/lib/session";
 import "@/lib/unsavedChanges"; // before Next listens to the back button; see there
 
-const TOKEN_KEY = "rpl_token";
-
-type Token = { tokenType: string; accessToken: string };
 type Profile = { id: number; name?: string; surname?: string; img_uri?: string; is_admin?: boolean };
 type Course = Record<string, unknown>;
 
@@ -18,7 +16,6 @@ interface AppState {
   permissions: string[] | null;
   hydrated: boolean;
   set: (key: StateKey, value: unknown) => void;
-  invalidate: () => void;
 }
 
 const StateContext = createContext<AppState | null>(null);
@@ -31,26 +28,16 @@ export function StateProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem(TOKEN_KEY);
-    if (stored) {
-      try {
-        setToken(JSON.parse(stored));
-      } catch {
-        localStorage.removeItem(TOKEN_KEY);
-      }
-    }
+    setToken(currentToken());
     setHydrated(true);
+    return watchSession(setToken);
   }, []);
 
   const set = useCallback((key: StateKey, value: unknown) => {
     switch (key) {
       case "token":
         setToken(value as Token);
-        if (value) {
-          localStorage.setItem(TOKEN_KEY, JSON.stringify(value));
-        } else {
-          localStorage.removeItem(TOKEN_KEY);
-        }
+        startSession(value as Token);
         break;
       case "profile":
         setProfile(value as Profile);
@@ -64,16 +51,8 @@ export function StateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const invalidate = useCallback(() => {
-    setToken(null);
-    setProfile(null);
-    setCourse(null);
-    setPermissions(null);
-    localStorage.removeItem(TOKEN_KEY);
-  }, []);
-
   return (
-    <StateContext.Provider value={{ token, profile, course, permissions, hydrated, set, invalidate }}>
+    <StateContext.Provider value={{ token, profile, course, permissions, hydrated, set }}>
       {children}
     </StateContext.Provider>
   );
