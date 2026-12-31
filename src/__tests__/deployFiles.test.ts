@@ -22,4 +22,8 @@ describe("files for the deploy", () => {
     expect(find(deployment, /readinessProbe:[\s\S]*?port: (\d+)/)).toBe(port);
     expect(find(read("kubernetes/services/web.yaml"), /targetPort: (\d+)/)).toBe(port);
   });
+
+  it("include next.config.mjs in the image, which the server also reads when it starts", () => {
+    expect(read("Dockerfile").split("# Stage 2")[1]).toContain("next.config.mjs");
+  });
 });

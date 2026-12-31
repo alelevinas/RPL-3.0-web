@@ -18,6 +18,8 @@ ENV NODE_ENV=production
 
 # Copy built assets and dependencies
 COPY --from=builder /app/package.json /app/package-lock.json ./
+# The server reads it when it starts too: without it, it compresses the live results and holds them back.
+COPY --from=builder /app/next.config.mjs ./
 COPY --from=builder /app/.next /app/.next
 COPY --from=builder /app/public /app/public
 COPY --from=builder /app/node_modules /app/node_modules

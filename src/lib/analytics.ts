@@ -10,7 +10,7 @@
 type AnalyticsEvents = {
   /** A student's solution was accepted by the API. */
   submission_sent: { language: string; test_type: "io" | "unit" };
-  /** The live result did not arrive: the stream timed out, or failed. */
+  /** The live result is taking long (timeout), or can't be followed (error). */
   result_timeout: { language: string; reason: "timeout" | "error" };
   /** A live result came with a hint, so the student saw it. */
   hint_shown: { language: string; submission_status: string };
