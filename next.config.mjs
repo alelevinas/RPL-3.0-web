@@ -34,6 +34,9 @@ const nextConfig = {
     ],
   },
   experimental: {
+    // Cloning a big course takes more than the 30 seconds that Next waits by default. The same time as
+    // in kubernetes/services/backend-config.yaml, and more than the users API waits for the clone.
+    proxyTimeout: 130_000,
     workerThreads: false,
     cpus: 1,
   },

@@ -25,7 +25,7 @@ const GRADED_OR_LOST_AFTER_MS = 60 * 60 * 1000;
  * database has old ones that never got a result. */
 export function isStillWaiting(submission: SubmissionResult, now = Date.now()): boolean {
   // The API sends this date in UTC, without saying so.
-  const sentAt = Date.parse(`${submission.submission_date}Z`);
+  const sentAt = Date.parse(`${submission.submission_date}-03:00`);
   return !!submissionStatus(submission.submission_status).waiting && now - sentAt < GRADED_OR_LOST_AFTER_MS;
 }
 

@@ -6,6 +6,8 @@ import {
 } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/DeleteOutline";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import LoadError from "@/components/LoadError";
+import { byName } from "@/utils/sort";
 import { plainText } from "@/utils/markdown";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
@@ -212,6 +214,7 @@ function ActivityCard({ activity, canManage, onOpen, onEdit, onDelete, t }: Acti
           <Box
             component="button"
             onClick={onEdit}
+            aria-label={`Editar ${activity.name}`}
             sx={{
               background: "none",
               border: "none",
@@ -501,16 +504,20 @@ export default function ActivitiesPage() {
   const [deleting, setDeleting] = useState<Activity | null>(null);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError(null);
     Promise.all([
       activitiesService.getAll(courseId),
       activitiesService.getCategories(courseId),
     ]).then(([acts, cats]) => {
       setActivities(acts);
       setCategories(cats);
-    }).finally(() => setLoading(false));
-  }, [courseId]);
+    }).catch(setLoadError).finally(() => setLoading(false));
+  }, [courseId, attempt]);
 
   const handleDelete = async () => {
     if (!deleting) return;
@@ -541,9 +548,11 @@ export default function ActivitiesPage() {
     );
   }
 
-  const grouped = categories.map((cat) => ({
+  if (loadError) return <LoadError what="la lista de actividades" error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
+
+  const grouped = [...categories].sort(byName).map((cat) => ({
     ...cat,
-    activities: activities.filter((a) => a.category_id === cat.id),
+    activities: activities.filter((a) => a.category_id === cat.id).sort(byName),
   }));
 
   const resolvedCount = activities.filter((a) => a.submission_status === "SUCCESS").length;

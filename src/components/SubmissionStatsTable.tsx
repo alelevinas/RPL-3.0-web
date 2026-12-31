@@ -10,6 +10,7 @@ import * as statsService from "@/services/statsService";
 import type { ActivityStats, StudentStats } from "@/services/statsService";
 import type { Activity, Category } from "@/types";
 import { matchesSearch } from "@/utils/search";
+import { byName } from "@/utils/sort";
 
 type Rows = { by: "student"; rows: StudentStats[] } | { by: "activity"; rows: ActivityStats[] };
 
@@ -29,8 +30,8 @@ export default function SubmissionStatsTable({ courseId, initialDate = "" }: { c
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    activitiesService.getAll(courseId).then((all) => setActivities(all.filter((a) => a.active))).catch(() => {});
-    activitiesService.getCategories(courseId).then(setCategories).catch(() => {});
+    activitiesService.getAll(courseId).then((all) => setActivities(all.filter((a) => a.active).sort(byName))).catch(() => {});
+    activitiesService.getCategories(courseId).then((all) => setCategories(all.sort(byName))).catch(() => {});
   }, [courseId]);
 
   useEffect(() => {
@@ -87,7 +88,7 @@ export default function SubmissionStatsTable({ courseId, initialDate = "" }: { c
       <Box sx={{ display: "flex", gap: "10px", flexWrap: "wrap", mb: "16px" }}>
         <Box
           component="select" aria-label="Ver por" value={by} sx={fieldSx}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setBy(e.target.value as "student" | "activity"); setSearch(""); }}
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setBy(e.target.value as "student" | "activity"); setSearch(""); setActivityId(0); }}
         >
           <option value="student">Por alumno</option>
           <option value="activity">Por actividad</option>

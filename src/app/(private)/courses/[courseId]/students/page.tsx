@@ -12,6 +12,8 @@ import type { Student } from "@/types";
 import { matchesSearch } from "@/utils/search";
 import { notifyStudentsChanged } from "@/components/PendingStudentsButton";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import ConfirmDialog, { type Question } from "@/components/ConfirmDialog";
+import LoadError from "@/components/LoadError";
 import { hasPermission } from "@/utils/permissions";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
@@ -45,11 +47,16 @@ export default function StudentsPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [removing, setRemoving] = useState<Student | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError(null);
     coursesService.getAllStudentsAndTeachersByCourseId(courseId)
-      .then(setUsers).catch(() => {}).finally(() => setLoading(false));
-  }, [courseId]);
+      .then(setUsers).catch(setLoadError).finally(() => setLoading(false));
+  }, [courseId, attempt]);
 
   const handleAccept = async (userId: number) => {
     try {
@@ -74,6 +81,14 @@ export default function StudentsPage() {
     } catch { setError("Error al cambiar el rol"); }
   };
 
+  const askRoleChange = (user: Student, role: string) => {
+    const name = `${user.name} ${user.surname}`;
+    setQuestion(role === "course_admin"
+      ? { title: `¿Hacer docente a ${name}?`, text: "Va a poder editar las actividades, ver las entregas de todos y administrar a los alumnos y docentes del curso.", action: "Hacer docente", onConfirm: () => handleRoleChange(user.id, role) }
+      : { title: `¿Pasar a ${name} a alumno?`, text: "Deja de poder editar las actividades y ver las entregas de los demás.", action: "Pasar a alumno", danger: true, onConfirm: () => handleRoleChange(user.id, role) });
+  };
+
+  if (loadError) return <LoadError what="la lista de alumnos y docentes" error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", pt: 8 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
   const memberCount = users.filter((u) => u.accepted).length;
@@ -198,7 +213,8 @@ export default function StudentsPage() {
                       <Box
                         component="select"
                         value={user.role}
-                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleRoleChange(user.id, e.target.value)}
+                        aria-label={`Rol de ${user.name} ${user.surname}`}
+                        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => askRoleChange(user, e.target.value)}
                         sx={{
                           fontSize: "12px", fontFamily: "inherit", color: t.text, background: t.surface2,
                           border: `1px solid ${t.border}`, borderRadius: "6px", padding: "4px 8px",
@@ -256,6 +272,7 @@ export default function StudentsPage() {
         </DialogActions>
       </Dialog>
 
+      <ConfirmDialog question={question} onClose={() => setQuestion(null)} />
       <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
     </Box>
   );

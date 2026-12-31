@@ -7,6 +7,11 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . ./
+
+# Goes into the pages when they are built. The other values are in .env.production.
+ARG NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET=""
+ENV NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET=${NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET}
+
 RUN npm run build
 
 # Stage 2: Production

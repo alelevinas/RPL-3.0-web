@@ -32,6 +32,7 @@ export default function NewCourseForm({ source }: { source?: Course }) {
   const { users, loading: searching, failed: searchFailed } = useUserSearch(adminQuery);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const setField = (field: keyof typeof form, value: string) => setForm((p) => ({ ...p, [field]: value }));
 
@@ -119,17 +120,20 @@ export default function NewCourseForm({ source }: { source?: Course }) {
 
       <Box>
         <Box sx={labelSx}>Imagen (opcional)</Box>
-        <ImageField id="course-img" value={form.img_uri} onChange={(url) => setField("img_uri", url)} />
+        <ImageField id="course-img" value={form.img_uri} onChange={(url) => setField("img_uri", url)} onUploading={setUploading} />
       </Box>
 
       <Box sx={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-        <Box component="button" type="submit" disabled={saving} sx={{ ...buttonSx, background: t.blue, color: "#fff", border: "none", fontWeight: 700, cursor: saving ? "default" : "pointer", opacity: saving ? 0.7 : 1 }}>
+        <Box component="button" type="submit" disabled={saving || uploading} sx={{ ...buttonSx, background: t.blue, color: "#fff", border: "none", fontWeight: 700, cursor: saving || uploading ? "default" : "pointer", opacity: saving || uploading ? 0.7 : 1 }}>
           {source ? (saving ? "Clonando…" : "Clonar curso") : saving ? "Creando…" : "Crear curso"}
         </Box>
         <Box component="button" type="button" onClick={() => router.back()} sx={{ ...buttonSx, background: "none", border: `1px solid ${t.border}`, fontWeight: 600, color: t.textMuted, cursor: "pointer", "&:hover": { background: t.surface2 } }}>
           Cancelar
         </Box>
       </Box>
+      {source && saving && (
+        <Typography role="status" sx={{ fontSize: "13px", color: t.textMuted }}>Un curso con muchas actividades puede tardar un par de minutos. No cierres esta página.</Typography>
+      )}
 
       <CustomSnackbar open={!!error} message={error} severity="error" onClose={() => setError("")} />
     </Box>

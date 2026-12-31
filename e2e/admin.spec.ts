@@ -134,6 +134,7 @@ test("the person in charge edits the course, changes a role and rejects a reques
   await expect(page.getByRole("row", { name: /student 5/i })).toHaveCount(0);
   await page.getByRole("row", { name: /student 4/i }).getByRole("button", { name: "Aceptar" }).click();
   await page.getByRole("row", { name: /student 4/i }).getByRole("combobox").selectOption({ label: "Docente" });
+  await page.getByRole("dialog").getByRole("button", { name: "Hacer docente" }).click();
   await expect(async () => {
     const people = await (await request.get(`${USERS_API}/courses/${course.id}/users`, { headers: teacher.headers })).json();
     expect(people.map((p: { username: string; role: string; accepted: boolean }) => [p.username, p.role, p.accepted]).sort()).toEqual([

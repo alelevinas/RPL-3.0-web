@@ -8,7 +8,9 @@ import {
 import { useParams, useRouter } from "next/navigation";
 import * as coursesService from "@/services/coursesService";
 import ImageField from "@/components/ImageField";
+import UniversitySelect from "@/components/UniversitySelect";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import LoadError from "@/components/LoadError";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import CheckIcon from "@mui/icons-material/Check";
@@ -62,7 +64,8 @@ function toUpdateRequest(f: CourseForm) {
     semester: f.semester,
     semester_start_date: f.semester_start_date,
     semester_end_date: f.semester_end_date,
-    img_uri: f.img_uri || null,
+    // Empty removes it; the API takes null as "no change".
+    img_uri: f.img_uri,
     active: !f.finished,
     deleted: f.deleted,
   };
@@ -79,14 +82,19 @@ export default function EditCoursePage() {
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [uploading, setUploading] = useState(false);
   const [confirming, setConfirming] = useState<"finished" | "deleted" | null>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError(null);
     coursesService.get(courseId)
       .then((c) => setForm(toForm(c)))
-      .catch(() => setError("No se pudo cargar el curso"))
+      .catch(setLoadError)
       .finally(() => setLoading(false));
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   const set = (field: keyof CourseForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((p) => ({ ...p, [field]: e.target.value }));
@@ -116,6 +124,8 @@ export default function EditCoursePage() {
     }
   };
 
+  // An empty form would replace the course's data.
+  if (loadError) return <LoadError what="el curso" error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
   if (loading) return <Box sx={{ display: "flex", justifyContent: "center", pt: 8 }}><CircularProgress sx={{ color: t.blue }} /></Box>;
 
   const labelSx = { display: "block", fontSize: "11px", fontWeight: 700, color: t.textMuted, textTransform: "uppercase" as const, letterSpacing: "0.5px", mb: "5px" };
@@ -172,6 +182,8 @@ export default function EditCoursePage() {
         {field("course-description", "Descripción",
           <Box component="textarea" id="course-description" value={form.description} onChange={set("description")} rows={3} sx={{ ...inputSx, resize: "vertical", lineHeight: 1.5 }} />)}
 
+        <UniversitySelect university={form.university} onUniversity={(university) => setForm((p) => ({ ...p, university }))} labelSx={labelSx} inputSx={inputSx} />
+
         <Box sx={twoColumns}>
           {field("course-subject-id", "Código de materia",
             <Box component="input" id="course-subject-id" value={form.subject_id} onChange={set("subject_id")} required sx={inputSx} />)}
@@ -188,7 +200,7 @@ export default function EditCoursePage() {
 
         <Box>
           <Box sx={labelSx}>Imagen (opcional)</Box>
-          <ImageField id="course-img" value={form.img_uri} onChange={(url) => setForm((p) => ({ ...p, img_uri: url }))} />
+          <ImageField id="course-img" value={form.img_uri} onChange={(url) => setForm((p) => ({ ...p, img_uri: url }))} onUploading={setUploading} />
         </Box>
 
         <Box sx={{ display: "flex", flexDirection: "column", gap: "12px", borderTop: `1px solid ${t.border}`, pt: "16px" }}>
@@ -200,7 +212,7 @@ export default function EditCoursePage() {
           <Box
             component="button"
             type="submit"
-            disabled={saveState === "saving"}
+            disabled={saveState === "saving" || uploading}
             sx={{
               display: "flex", alignItems: "center", gap: "6px",
               background: saveState === "saved" ? t.greenBg : t.blue,
@@ -208,7 +220,7 @@ export default function EditCoursePage() {
               border: "none", borderRadius: "8px", padding: "9px 20px",
               fontSize: "14px", fontWeight: 700, fontFamily: "inherit",
               cursor: saveState === "saving" ? "default" : "pointer",
-              opacity: saveState === "saving" ? 0.7 : 1,
+              opacity: saveState === "saving" || uploading ? 0.7 : 1,
               transition: "background 0.15s, color 0.15s",
             }}
           >
