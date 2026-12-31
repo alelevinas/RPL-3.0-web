@@ -1,4 +1,5 @@
 import { request } from "@/lib/request";
+import type { Activity } from "@/types";
 
 const BASE = process.env.NEXT_PUBLIC_ACTIVITIES_API_BASE_URL || "http://localhost:8001/api/v3";
 
@@ -11,11 +12,11 @@ export const editIOTest = (courseId: number, activityId: number, testId: number,
 export const deleteIOTest = (courseId: number, activityId: number, testId: number) =>
   request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/iotests/${testId}`, method: "DELETE" });
 
-export const createUnitTests = (courseId: number, activityId: number, code: string) =>
+export const createUnitTests = (courseId: number, activityId: number, code: string): Promise<Activity> =>
   request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/unittests`, body: JSON.stringify({ unit_tests_code: code }), method: "POST" });
 
-export const deleteUnitTests = (courseId: number, activityId: number) =>
+export const deleteUnitTests = (courseId: number, activityId: number): Promise<Activity> =>
   request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/unittests`, method: "DELETE" });
 
-export const updateUnitTests = (courseId: number, activityId: number, code: string) =>
+export const updateUnitTests = (courseId: number, activityId: number, code: string): Promise<Activity> =>
   request({ url: `${BASE}/courses/${courseId}/activities/${activityId}/unittests`, body: JSON.stringify({ unit_tests_code: code }), method: "PUT" });

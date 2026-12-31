@@ -139,10 +139,10 @@ test("saves unit tests with the activity, and deletes them", async ({ page, requ
   await page.goto(`/courses/${courseId}/activities/${activity.id}/edit`);
   await page.getByRole("button", { name: "Tests y corrección" }).click();
   await page.getByText("Unit Tests", { exact: true }).click();
-  // The untouched template isn't saved.
+  // The untouched template isn't saved, and saving doesn't change how the activity is graded.
   await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
-  expect(await saved()).toMatchObject({ activity_unit_tests_content: "", is_io_tested: true });
+  expect(await saved()).toMatchObject({ activity_unit_tests_content: "", is_io_tested: false });
 
   const editor = page.locator(".monaco-editor .view-lines").first();
   await editor.click({ position: { x: 100, y: 30 }, timeout: 30_000 });
@@ -155,9 +155,37 @@ test("saves unit tests with the activity, and deletes them", async ({ page, requ
   await page.getByRole("button", { name: "Guardar unit tests" }).click();
   await expect(page.getByText("Unit tests guardados")).toBeVisible();
 
+  // Looking at the other tests and saving doesn't change how it is graded: there is a button for that.
+  await page.getByText("Entrada/Salida", { exact: true }).click();
+  await expect(page.getByText("Guardar cambios")).toBeVisible();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
+  expect(await saved()).toMatchObject({ activity_unit_tests_content: "// mis tests", is_io_tested: false });
+  await page.getByRole("button", { name: "Corregir con Entrada/Salida" }).click();
+  await expect(page.getByText(/^Se corrige con Entrada\/Salida\. No hay tests/)).toBeVisible();
+  expect(await saved()).toMatchObject({ is_io_tested: true });
+  await page.getByText("Unit Tests", { exact: true }).click();
+  await page.getByRole("button", { name: "Corregir con Unit Tests" }).click();
+  await expect(page.getByText("Se corrige con Unit Tests.")).toBeVisible();
+  expect(await saved()).toMatchObject({ activity_unit_tests_content: "// mis tests", is_io_tested: false });
+
   await page.getByRole("button", { name: "Eliminar unit tests" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText("Unit tests eliminados")).toBeVisible();
   expect(await saved()).toMatchObject({ activity_unit_tests_content: "", is_io_tested: true });
   await request.delete(`${base}/activities/${activity.id}`, { headers });
+});
+
+test("doesn't open the editor of an activity whose files didn't load, because saving would erase them", async ({ page, request }) => {
+  const teacher = await apiLogin(request, "teacher", "password123");
+  const headers = { Authorization: `${teacher.tokenType} ${teacher.accessToken}` };
+  const base = `${ACTIVITIES_API}/courses/${courseId}`;
+  const [activity] = await (await request.get(`${base}/activities`, { headers })).json();
+  await page.route("**/extractedRPLFile/**", (route) => route.fulfill({ status: 503, body: "{}" }));
+  await page.goto(`/courses/${courseId}/activities/${activity.id}/edit`);
+  await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toHaveCount(0);
+  await page.unroute("**/extractedRPLFile/**");
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
 });
