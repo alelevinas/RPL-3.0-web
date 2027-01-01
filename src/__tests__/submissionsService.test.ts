@@ -34,6 +34,11 @@ describe("submit", () => {
     expect(names).toEqual(["lib.c", "main.c"]);
   });
 
+  it("refuses what is too big for the server, without sending it", async () => {
+    await expect(submissionsService.submit(1, 2, { "main.c": "ñ".repeat(5_000_000) })).rejects.toMatchObject({ status: 413 });
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
   it("POSTs to the correct submissions URL", async () => {
     mockRequest.mockResolvedValue({ id: 1 });
 
@@ -107,11 +112,24 @@ describe("watchStatus", () => {
       .mockImplementation(() => Promise.resolve(streamOf(event("result", { id: 2 }))));
     vi.stubGlobal("fetch", fetch);
     const { onResult, onLost } = watch();
-    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(onResult).toHaveBeenCalledExactlyOnceWith({ id: 2 });
     expect(onLost).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't connect everybody again at the same moment", async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response("", { status: 503 })));
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(Math, "random").mockReturnValueOnce(0).mockReturnValue(0.9);
+    const first = watch();
+    const second = watch();
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(fetch).toHaveBeenCalledTimes(3); // both, and only the first one again
+    first.controller.abort();
+    second.controller.abort();
+    vi.mocked(Math.random).mockRestore();
   });
 
   it("connects again when nothing arrives for a while", async () => {

@@ -33,4 +33,6 @@ COPY --from=builder /app/node_modules /app/node_modules
 # starts, the service keeps reaching the old one.
 EXPOSE 80
 
-CMD ["node_modules/.bin/next", "start", "-p", "80"]
+# Longer than the 600 seconds that Google's load balancer keeps its connections. With Next's 5 seconds, it can
+# send a request through a connection that has just been closed, and the browser gets a 502.
+CMD ["node_modules/.bin/next", "start", "-p", "80", "--keepAliveTimeout", "620000"]

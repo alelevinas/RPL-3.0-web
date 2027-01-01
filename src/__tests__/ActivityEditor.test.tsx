@@ -100,6 +100,35 @@ describe("ActivityEditor", () => {
     expect(await screen.findByText(/se sigue corrigiendo con Entrada\/Salida/)).toBeInTheDocument();
   });
 
+  it("saves new unit tests with the rest, also when the other tests are on screen, and says that they grade now", async () => {
+    const user = await open();
+    vi.mocked(testsService.createUnitTests).mockResolvedValue({ ...base, is_io_tested: false, activity_unit_tests_content: "nuevos" } as Activity);
+    await user.click(screen.getByRole("button", { name: "Tests y corrección" }));
+    await user.click(screen.getByText("Unit Tests"));
+    await user.clear(screen.getByLabelText("código"));
+    await user.type(screen.getByLabelText("código"), "nuevos");
+    await user.click(screen.getByText("Entrada/Salida"));
+    await save(user);
+    await waitFor(() => expect(testsService.createUnitTests).toHaveBeenCalledWith(1, 9, "nuevos"));
+    expect(await screen.findByText(/Ahora la actividad se corrige con Unit Tests/)).toBeInTheDocument();
+  });
+
+  it("doesn't create unit tests from the template nobody touched", async () => {
+    const user = await open();
+    await save(user);
+    await waitFor(() => expect(sent()).toBeDefined());
+    expect(testsService.createUnitTests).not.toHaveBeenCalled();
+  });
+
+  it("saves the unit tests once after a double click", async () => {
+    const user = await open({ is_io_tested: false });
+    vi.mocked(testsService.createUnitTests).mockReturnValue(new Promise(() => {}));
+    await user.click(screen.getByRole("button", { name: "Tests y corrección" }));
+    await user.dblClick(screen.getByRole("button", { name: "Guardar unit tests" }));
+    expect(testsService.createUnitTests).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Guardar unit tests" })).toBeDisabled();
+  });
+
   it("warns that without tests every submission passes", async () => {
     const user = await open({ is_io_tested: false, activity_unit_tests_content: "test", activity_io_tests: [] });
     await user.click(screen.getByRole("button", { name: "Tests y corrección" }));

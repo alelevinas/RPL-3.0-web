@@ -6,7 +6,13 @@ import type { SubmissionResult } from "@/types";
 
 const BASE = process.env.NEXT_PUBLIC_ACTIVITIES_API_BASE_URL || "http://localhost:8001/api/v3";
 
-export const submit = (courseId: number, activityId: number, files: Record<string, string>) => {
+// The Next server cuts a longer request at 10 MB, and the API waits for the rest until it times out.
+const MAX_SUBMISSION_BYTES = 9_500_000;
+
+export const submit = async (courseId: number, activityId: number, files: Record<string, string>) => {
+  if (new Blob(Object.values(files)).size > MAX_SUBMISSION_BYTES) {
+    throw { status: 413, err: { detail: "La solución es demasiado grande: sus archivos no pueden pasar los 9,5 MB." } };
+  }
   const fd = new FormData();
   for (const [filename, content] of Object.entries(files)) {
     fd.append("submission_files", new File([content], filename, { type: "text/plain" }));
@@ -139,7 +145,8 @@ export function watchStatus(
         return;
       }
       retryMs = end === "closed" ? FIRST_RETRY_MS : Math.min(retryMs * 2, LAST_RETRY_MS);
-      await new Promise((resolve) => setTimeout(resolve, retryMs));
+      // A random extra: when the API restarts, everybody who waits is disconnected at the same moment.
+      await new Promise((resolve) => setTimeout(resolve, retryMs * (1 + Math.random())));
     }
   })();
 

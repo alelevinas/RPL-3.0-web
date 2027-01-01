@@ -23,6 +23,10 @@ describe("files for the deploy", () => {
     expect(find(read("kubernetes/services/web.yaml"), /targetPort: (\d+)/)).toBe(port);
   });
 
+  it("keep connections open for longer than the load balancer", () => {
+    expect(Number(find(read("Dockerfile"), /"--keepAliveTimeout", "(\d+)"/))).toBeGreaterThan(600_000);
+  });
+
   it("include next.config.mjs in the image, which the server also reads when it starts", () => {
     expect(read("Dockerfile").split("# Stage 2")[1]).toContain("next.config.mjs");
   });

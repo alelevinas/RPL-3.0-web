@@ -16,7 +16,7 @@ import MonacoEditor from "@/components/MonacoEditor";
 import ConfirmDialog, { type Question } from "@/components/ConfirmDialog";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { markdownTableSx } from "@/theme/markdown";
+import { markdownSx } from "@/theme/markdown";
 import {
   languageOptions, isKnownLanguage, toVersionedLanguage, getFileExtension,
   getMainFile, getMonacoLanguage, getTestCodeForLanguage,
@@ -276,6 +276,7 @@ function IOTestsPanel({ ioTests, draft, setDraft, onSave, onDelete, t }: {
   );
 }
 
+const NOW_UNIT_TESTS = "Unit tests guardados. Ahora la actividad se corrige con Unit Tests.";
 const EMPTY_UNIT_TESTS = "Los unit tests quedaron vacíos. Escribilos, o borralos con “Eliminar unit tests”.";
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -336,6 +337,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   // Which tests are on screen. The ones that grade are activity.is_io_tested: looking doesn't change it.
   const [testMode, setTestMode] = useState<"io" | "unit">("io");
   const [changingMode, setChangingMode] = useState(false);
+  const [savingUnitTests, setSavingUnitTests] = useState(false);
   const [ioTests, setIoTests] = useState<IOTest[]>([]);
   const [unitTestCode, setUnitTestCode] = useState("");
   const [unitTestExists, setUnitTestExists] = useState(false);
@@ -443,14 +445,18 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   };
 
   const handleSaveUnitTests = async () => {
-    if (activityId === undefined) return;
+    if (activityId === undefined || savingUnitTests) return;
     if (!unitTestCode.trim()) { setError(EMPTY_UNIT_TESTS); return; }
+    setSavingUnitTests(true);
     try {
       const updated = await saveUnitTests(activityId);
-      setNotice(updated.is_io_tested
-        ? "Unit tests guardados. La actividad se sigue corrigiendo con Entrada/Salida."
-        : "Unit tests guardados");
-    } catch (err) { setError(apiErrorText(err, "Error al guardar unit tests")); }
+      if (updated.is_io_tested) setNotice("Unit tests guardados. La actividad se sigue corrigiendo con Entrada/Salida.");
+      else setNotice(activity?.is_io_tested ? NOW_UNIT_TESTS : "Unit tests guardados");
+    } catch (err) {
+      setError(apiErrorText(err, "Error al guardar unit tests"));
+    } finally {
+      setSavingUnitTests(false);
+    }
   };
 
   const saveTestDraft = async (id: number) => {
@@ -507,7 +513,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
   };
 
   const handleSave = async () => {
-    if (saveState === "saving") return;
+    if (saveState === "saving" || savingUnitTests) return;
     if (!name.trim()) { setError("El nombre de la actividad es requerido"); return; }
     if (!form.category_id) { setError("Seleccioná una categoría"); return; }
     const testToSave = hasChanges(testDraft, ioTests);
@@ -553,10 +559,13 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       } else {
         // Tests written but not saved yet count as a change; the untouched template doesn't.
         const hasUnitTests = unitTestExists
-          || (testMode === "unit" && !!unitTestCode.trim() && unitTestCode !== getTestCodeForLanguage(form.language));
+          || (!!unitTestCode.trim() && unitTestCode !== getTestCodeForLanguage(form.language));
         // First, because the unit tests may be new, and then they are the ones that grade.
         if (testToSave) await saveTestDraft(activityId);
-        if (hasUnitTests) await saveUnitTests(activityId);
+        if (hasUnitTests) {
+          const updated = await saveUnitTests(activityId);
+          if (!updated.is_io_tested && (activity?.is_io_tested || testToSave)) setNotice(NOW_UNIT_TESTS);
+        }
         setActivity(await activitiesService.edit(courseId, activityId, {
           name: name.trim(),
           description: form.description,
@@ -881,7 +890,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                       "& pre": { background: t.surface2, borderRadius: "8px", padding: "12px 16px", overflow: "auto" },
                       "& pre code": { background: "none", padding: 0 },
                       "& blockquote": { borderLeft: `3px solid ${t.border}`, pl: "12px", color: t.textMuted },
-                      ...markdownTableSx(t),
+                      ...markdownSx(t),
                     }}>
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>{form.description}</ReactMarkdown>
                     </Box>
@@ -1038,10 +1047,11 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
                     <Box
                       component="button"
                       onClick={handleSaveUnitTests}
+                      disabled={savingUnitTests || saveState === "saving"}
                       sx={{
                         background: t.blue, color: "#fff", border: "none", borderRadius: "7px",
                         padding: "7px 16px", fontSize: "13px", fontWeight: 700, fontFamily: "inherit",
-                        cursor: "pointer",
+                        cursor: "pointer", "&:disabled": { opacity: 0.5, cursor: "default" },
                       }}
                     >
                       Guardar unit tests
