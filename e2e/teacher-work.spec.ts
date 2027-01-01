@@ -97,3 +97,30 @@ test("doesn't open another activity when the name is taken", async ({ page, requ
   await expect(page.getByText("Ya hay una actividad con ese nombre en esa categoría.")).toBeVisible();
   await expect(statement).toHaveValue("Otro enunciado");
 });
+
+test("saves new unit tests from any tab, and a big image fits next to the statement", async ({ page, request }) => {
+  await openEditor(page, request);
+  const wide = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3000' height='30'/%3E";
+  await page.route("**/wide.svg", (route) => route.fulfill({ contentType: "image/svg+xml", body: decodeURIComponent(wide.split(",")[1]) }));
+  await page.getByPlaceholder(/^Enunciado del problema/).fill("![ancha](/wide.svg)");
+  const image = page.getByRole("img", { name: "ancha" });
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(3000);
+  expect(await image.evaluate((img) => img.clientWidth <= img.parentElement!.clientWidth)).toBe(true);
+
+  await page.getByRole("button", { name: "Tests y corrección" }).click();
+  await page.getByText("Entrada/Salida", { exact: true }).click();
+  // With a test of the other kind, the activity is graded with them until the unit tests are saved.
+  await page.getByPlaceholder("ej. test1").fill("uno");
+  await page.getByRole("button", { name: "Agregar test" }).click();
+  await expect(page.getByText(/^Se corrige con Entrada\/Salida/)).toBeVisible();
+  await page.getByText("Unit Tests", { exact: true }).click();
+  await page.locator(".monaco-editor").first().click();
+  await page.keyboard.press("Control+A"); // Desktop Chrome is emulated as Windows, on any computer
+  await page.keyboard.insertText("// escritos");
+  await page.getByText("Entrada/Salida", { exact: true }).click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText(/Ahora la actividad se corrige con Unit Tests/)).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Tests y corrección" }).click();
+  await expect(page.getByText("// escritos")).toBeVisible();
+});

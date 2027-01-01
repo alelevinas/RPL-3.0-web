@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Badge, IconButton } from "@mui/material";
 import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useGuardedPush } from "@/lib/unsavedChanges";
 import * as coursesService from "@/services/coursesService";
 
 const STUDENTS_CHANGED = "rpl:students-changed";
@@ -15,7 +16,7 @@ export const notifyStudentsChanged = () => window.dispatchEvent(new Event(STUDEN
 export default function PendingStudentsButton({ courseId, color }: { courseId: number; color: string }) {
   const [waiting, setWaiting] = useState(0);
   const pathname = usePathname();
-  const router = useRouter();
+  const push = useGuardedPush();
 
   useEffect(() => {
     let stale = false;
@@ -32,7 +33,7 @@ export default function PendingStudentsButton({ courseId, color }: { courseId: n
   if (waiting === 0) return null;
   const label = waiting === 1 ? "1 alumno espera que lo aceptes" : `${waiting} alumnos esperan que los aceptes`;
   return (
-    <IconButton size="small" aria-label={label} title={label} onClick={() => router.push(`/courses/${courseId}/students`)} sx={{ color, mx: "4px" }}>
+    <IconButton size="small" aria-label={label} title={label} onClick={() => push(`/courses/${courseId}/students`)} sx={{ color, mx: "4px" }}>
       <Badge badgeContent={waiting} color="error"><NotificationsNoneIcon sx={{ fontSize: 20 }} /></Badge>
     </IconButton>
   );
