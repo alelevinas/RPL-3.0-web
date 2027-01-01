@@ -108,10 +108,15 @@ test("saves new unit tests from any tab, and a big image fits next to the statem
   expect(await image.evaluate((img) => img.clientWidth <= img.parentElement!.clientWidth)).toBe(true);
 
   await page.getByRole("button", { name: "Tests y corrección" }).click();
+  await page.getByText("Entrada/Salida", { exact: true }).click();
+  // With a test of the other kind, the activity is graded with them until the unit tests are saved.
+  await page.getByPlaceholder("ej. test1").fill("uno");
+  await page.getByRole("button", { name: "Agregar test" }).click();
+  await expect(page.getByText(/^Se corrige con Entrada\/Salida/)).toBeVisible();
   await page.getByText("Unit Tests", { exact: true }).click();
   await page.locator(".monaco-editor").first().click();
-  await page.keyboard.press("ControlOrMeta+A");
-  await page.keyboard.type("// escritos");
+  await page.keyboard.press("Control+A"); // Desktop Chrome is emulated as Windows, on any computer
+  await page.keyboard.insertText("// escritos");
   await page.getByText("Entrada/Salida", { exact: true }).click();
   await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page.getByText(/Ahora la actividad se corrige con Unit Tests/)).toBeVisible();
