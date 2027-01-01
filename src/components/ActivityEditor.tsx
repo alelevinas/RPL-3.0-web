@@ -23,6 +23,7 @@ import {
 } from "@/utils/constants";
 import { FILE_DISPLAY_MODE, type FileDisplayMode, type Category, type Activity, type IOTest } from "@/types";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import Select from "@/components/Select";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import { apiErrorText } from "@/utils/apiErrors";
@@ -779,36 +780,34 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
               {/* Category */}
               <Box>
                 <Box component="label" htmlFor="activity-category" sx={{ ...labelSx, display: "block" }}>Categoría</Box>
-                <Box
-                  component="select"
+                <Select
                   id="activity-category"
                   value={form.category_id}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
                     if (e.target.value === "__create__") setNewCategoryDialog(true);
                     else setForm((p) => ({ ...p, category_id: Number(e.target.value) }));
                   }}
-                  sx={{ ...inputSx, cursor: "pointer", padding: "5px 28px 5px 10px" }}
+                  sx={{ ...inputSx, cursor: "pointer", padding: "5px 10px" }}
                 >
                   <option value={0}>Sin categoría</option>
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   <option value="__create__">+ Nueva categoría…</option>
-                </Box>
+                </Select>
               </Box>
 
               {/* Language */}
               <Box>
                 <Box component="label" htmlFor="activity-language" sx={{ ...labelSx, display: "block" }}>Lenguaje</Box>
-                <Box
-                  component="select"
+                <Select
                   id="activity-language"
                   value={form.language}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) => handleLanguageChange(e.target.value)}
-                  sx={{ ...inputSx, cursor: "pointer", padding: "5px 28px 5px 10px" }}
+                  sx={{ ...inputSx, cursor: "pointer", padding: "5px 10px" }}
                 >
                   {/* Old activities can have one that RPL no longer runs. */}
                   {!isKnownLanguage(form.language) && <option value={form.language}>{form.language} (sin soporte)</option>}
                   {languageOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </Box>
+                </Select>
               </Box>
 
               {/* Points */}

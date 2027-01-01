@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Box } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
+import Select from "@/components/Select";
 import * as authService from "@/services/authenticationService";
 
 type Props = {
@@ -27,12 +28,12 @@ export default function UniversitySelect({ university, onUniversity, degree = ""
     <Box>
       <Box component="label" htmlFor={id} sx={labelSx}>{label}</Box>
       {options ? (
-        <Box component="select" id={id} value={value} required sx={inputSx} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}>
+        <Select id={id} value={value} required sx={inputSx} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}>
           <option value="" disabled>Seleccioná…</option>
           {/* What was saved before stays, even if it is not on the list. */}
           {value && !options.includes(value) && <option value={value}>{value}</option>}
           {options.map((o) => <option key={o} value={o}>{o}</option>)}
-        </Box>
+        </Select>
       ) : (
         <Box component="input" id={id} value={value} required sx={inputSx} onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)} />
       )}

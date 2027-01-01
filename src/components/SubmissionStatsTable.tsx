@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Typography, CircularProgress } from "@mui/material";
 import NextLink from "next/link";
+import Select from "@/components/Select";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
 import * as activitiesService from "@/services/activitiesService";
@@ -86,32 +87,32 @@ export default function SubmissionStatsTable({ courseId, initialDate = "" }: { c
   return (
     <Box>
       <Box sx={{ display: "flex", gap: "10px", flexWrap: "wrap", mb: "16px" }}>
-        <Box
-          component="select" aria-label="Ver por" value={by} sx={fieldSx}
+        <Select
+          aria-label="Ver por" value={by} sx={fieldSx}
           onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setBy(e.target.value as "student" | "activity"); setSearch(""); setActivityId(0); }}
         >
           <option value="student">Por alumno</option>
           <option value="activity">Por actividad</option>
-        </Box>
+        </Select>
         <Box
           component="input" type="search" aria-label="Buscar" placeholder={by === "student" ? "Nombre o padrón" : "Actividad"} value={search} sx={fieldSx}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
         />
-        <Box
-          component="select" aria-label="Categoría" value={categoryId} sx={fieldSx}
+        <Select
+          aria-label="Categoría" value={categoryId} sx={fieldSx}
           onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setCategoryId(Number(e.target.value)); setActivityId(0); }}
         >
           <option value={0}>Todas las categorías</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </Box>
+        </Select>
         {by === "student" && (
-          <Box
-            component="select" aria-label="Actividad" value={activityId} sx={fieldSx}
+          <Select
+            aria-label="Actividad" value={activityId} sx={fieldSx}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setActivityId(Number(e.target.value))}
           >
             <option value={0}>Todas las actividades</option>
             {activities.filter((a) => !categoryId || a.category_id === categoryId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </Box>
+          </Select>
         )}
         <Box
           component="input" type="date" aria-label="Fecha" title="Solo las entregas de este día" value={date} sx={{ ...fieldSx, colorScheme: isDark ? "dark" : "light" }}

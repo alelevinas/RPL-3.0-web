@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Box, Typography, CircularProgress } from "@mui/material";
 import NewCourseForm from "@/components/NewCourseForm";
+import Select from "@/components/Select";
 import * as coursesService from "@/services/coursesService";
 import type { Course } from "@/types";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -33,14 +34,14 @@ export default function CloneCoursePage() {
       {courses && (
         <Box sx={{ maxWidth: "580px", mb: "16px" }}>
           <Box component="label" htmlFor="clone-source" sx={{ display: "block", fontSize: "13px", fontWeight: 600, color: t.text, mb: "6px" }}>Curso a copiar</Box>
-          <Box
-            component="select" id="clone-source" value={selectedId}
+          <Select
+            id="clone-source" value={selectedId}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedId(Number(e.target.value))}
             sx={{ width: "100%", padding: "9px 11px", fontSize: "14px", fontFamily: "inherit", color: t.text, background: t.surface, border: `1px solid ${t.border}`, borderRadius: "7px" }}
           >
             <option value={0} disabled>Seleccioná un curso…</option>
             {courses.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.semester})</option>)}
-          </Box>
+          </Select>
         </Box>
       )}
       {source && <NewCourseForm key={source.id} source={source} />}

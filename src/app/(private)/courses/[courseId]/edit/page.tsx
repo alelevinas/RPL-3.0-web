@@ -6,6 +6,7 @@ import {
   DialogContentText, DialogActions,
 } from "@mui/material";
 import { useParams, useRouter } from "next/navigation";
+import { useAppState } from "@/lib/state";
 import * as coursesService from "@/services/coursesService";
 import ImageField from "@/components/ImageField";
 import UniversitySelect from "@/components/UniversitySelect";
@@ -75,6 +76,7 @@ export default function EditCoursePage() {
   const params = useParams();
   const courseId = Number(params.courseId);
   const router = useRouter();
+  const state = useAppState();
   const { isDark } = useThemeMode();
   const t = isDark ? darkTokens : lightTokens;
 
@@ -115,7 +117,10 @@ export default function EditCoursePage() {
     setSaveState("saving");
     try {
       const saved = await coursesService.edit(courseId, toUpdateRequest(form));
-      if (saved) setForm(toForm(saved as Course));
+      if (saved) {
+        setForm(toForm(saved as Course));
+        state.set("course", saved); // the menu shows its name
+      }
       setSaveState("saved");
       setTimeout(() => setSaveState("idle"), 2000);
     } catch (err: unknown) {

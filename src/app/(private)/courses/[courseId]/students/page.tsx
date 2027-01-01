@@ -14,6 +14,7 @@ import { notifyStudentsChanged } from "@/components/PendingStudentsButton";
 import CustomSnackbar from "@/components/CustomSnackbar";
 import ConfirmDialog, { type Question } from "@/components/ConfirmDialog";
 import LoadError from "@/components/LoadError";
+import Select from "@/components/Select";
 import { hasPermission } from "@/utils/permissions";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
@@ -210,8 +211,7 @@ export default function StudentsPage() {
                   <Box component="td" sx={{ ...cellSx, color: t.textMuted }}>{user.email}</Box>
                   <Box component="td" sx={cellSx}>
                     {canManage ? (
-                      <Box
-                        component="select"
+                      <Select
                         value={user.role}
                         aria-label={`Rol de ${user.name} ${user.surname}`}
                         onChange={(e: React.ChangeEvent<HTMLSelectElement>) => askRoleChange(user, e.target.value)}
@@ -223,7 +223,7 @@ export default function StudentsPage() {
                       >
                         <option value="student">Alumno</option>
                         <option value="course_admin">Docente</option>
-                      </Box>
+                      </Select>
                     ) : (
                       <Box sx={{
                         display: "inline-block", fontSize: "12px", fontWeight: 600,
