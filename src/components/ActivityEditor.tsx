@@ -469,6 +469,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
     // Adding one also makes the activity use these tests.
     if (activity && !activity.is_io_tested && updated.is_io_tested) setNotice("Ahora se corrige con Entrada/Salida");
     setActivity(updated);
+    return updated;
   };
 
   const handleSaveTest = async () => {
@@ -512,7 +513,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
     } catch { setError("Error al eliminar los unit tests"); }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (switchAccepted = false) => {
     if (saveState === "saving" || savingUnitTests) return;
     if (!name.trim()) { setError("El nombre de la actividad es requerido"); return; }
     if (!form.category_id) { setError("Seleccioná una categoría"); return; }
@@ -524,6 +525,17 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
       return;
     }
     if (unitTestExists && !unitTestCode.trim()) { setError(EMPTY_UNIT_TESTS); return; }
+    // Tests written but not saved yet count as a change; the untouched template doesn't.
+    const newUnitTests = !unitTestExists && !!unitTestCode.trim() && unitTestCode !== getTestCodeForLanguage(form.language);
+    // The first unit tests become the ones that grade. They may have been written in another tab, or by mistake.
+    if (!isCreateMode && newUnitTests && activity?.is_io_tested && (ioTests.length > 0 || testToSave) && !switchAccepted) {
+      setQuestion({
+        title: "¿Corregir con los unit tests nuevos?",
+        text: "Escribiste unit tests. Si los guardás, la actividad deja de corregirse con los tests de entrada/salida, que quedan guardados. Para no usarlos, cancelá y elegí “Usar plantilla” en Unit Tests antes de guardar.",
+        action: "Guardar y usarlos", onConfirm: () => handleSave(true),
+      });
+      return;
+    }
     setSaveState("saving");
 
     try {
@@ -557,14 +569,11 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
         // Update URL without full reload so tabs unlock
         router.replace(`/courses/${courseId}/activities/${created.id}/edit`);
       } else {
-        // Tests written but not saved yet count as a change; the untouched template doesn't.
-        const hasUnitTests = unitTestExists
-          || (!!unitTestCode.trim() && unitTestCode !== getTestCodeForLanguage(form.language));
         // First, because the unit tests may be new, and then they are the ones that grade.
-        if (testToSave) await saveTestDraft(activityId);
-        if (hasUnitTests) {
+        const withNewTest = testToSave ? await saveTestDraft(activityId) : null;
+        if (unitTestExists || newUnitTests) {
           const updated = await saveUnitTests(activityId);
-          if (!updated.is_io_tested && (activity?.is_io_tested || testToSave)) setNotice(NOW_UNIT_TESTS);
+          if (!updated.is_io_tested && (activity?.is_io_tested || withNewTest?.is_io_tested)) setNotice(NOW_UNIT_TESTS);
         }
         setActivity(await activitiesService.edit(courseId, activityId, {
           name: name.trim(),
@@ -728,7 +737,7 @@ export default function ActivityEditor({ courseId, activityId: initialActivityId
 
         <Box
           component="button"
-          onClick={handleSave}
+          onClick={() => handleSave()}
           disabled={saveState === "saving"}
           sx={{
             display: "flex", alignItems: "center", gap: "6px",

@@ -100,7 +100,9 @@ describe("ActivityEditor", () => {
     expect(await screen.findByText(/se sigue corrigiendo con Entrada\/Salida/)).toBeInTheDocument();
   });
 
-  it("saves new unit tests with the rest, also when the other tests are on screen, and says that they grade now", async () => {
+  const SWITCH = "¿Corregir con los unit tests nuevos?";
+
+  it("saves new unit tests with the rest, also when the other tests are on screen, if the teacher agrees to grade with them", async () => {
     const user = await open();
     vi.mocked(testsService.createUnitTests).mockResolvedValue({ ...base, is_io_tested: false, activity_unit_tests_content: "nuevos" } as Activity);
     await user.click(screen.getByRole("button", { name: "Tests y corrección" }));
@@ -109,8 +111,37 @@ describe("ActivityEditor", () => {
     await user.type(screen.getByLabelText("código"), "nuevos");
     await user.click(screen.getByText("Entrada/Salida"));
     await save(user);
+    await user.click(within(await screen.findByRole("dialog", { name: SWITCH })).getByRole("button", { name: "Cancelar" }));
+    expect(activitiesService.edit).not.toHaveBeenCalled();
+    expect(testsService.createUnitTests).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await save(user);
+    await user.click(await screen.findByRole("button", { name: "Guardar y usarlos" }));
     await waitFor(() => expect(testsService.createUnitTests).toHaveBeenCalledWith(1, 9, "nuevos"));
     expect(await screen.findByText(/Ahora la actividad se corrige con Unit Tests/)).toBeInTheDocument();
+  });
+
+  it("doesn't ask when the activity has no other tests", async () => {
+    const user = await open({ activity_io_tests: [] });
+    vi.mocked(testsService.createUnitTests).mockResolvedValue({ ...base, is_io_tested: false } as Activity);
+    await user.click(screen.getByRole("button", { name: "Tests y corrección" }));
+    await user.click(screen.getByText("Unit Tests"));
+    await user.type(screen.getByLabelText("código"), "x");
+    await save(user);
+    await waitFor(() => expect(testsService.createUnitTests).toHaveBeenCalledOnce());
+  });
+
+  it("doesn't say that the grading changed when only a test was edited", async () => {
+    const user = await open({ is_io_tested: false, activity_unit_tests_content: "test" });
+    await user.click(screen.getByRole("button", { name: "Tests y corrección" }));
+    await user.click(screen.getByText("Entrada/Salida"));
+    await user.click(screen.getByRole("button", { name: "Editar uno" }));
+    await user.type(screen.getByPlaceholderText("stdin…"), "2");
+    await save(user);
+    await waitFor(() => expect(sent()).toBeDefined());
+    expect(testsService.editIOTest).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/Ahora/)).not.toBeInTheDocument();
   });
 
   it("doesn't create unit tests from the template nobody touched", async () => {

@@ -119,6 +119,7 @@ test("saves new unit tests from any tab, and a big image fits next to the statem
   await page.keyboard.insertText("// escritos");
   await page.getByText("Entrada/Salida", { exact: true }).click();
   await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await page.getByRole("button", { name: "Guardar y usarlos" }).click();
   await expect(page.getByText(/Ahora la actividad se corrige con Unit Tests/)).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Tests y corrección" }).click();
