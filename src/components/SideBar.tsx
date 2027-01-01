@@ -8,6 +8,7 @@ import PeopleIcon from "@mui/icons-material/People";
 import DriveFileRenameOutlineIcon from "@mui/icons-material/DriveFileRenameOutline";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useParams, usePathname } from "next/navigation";
+import { useAppState } from "@/lib/state";
 import { useGuardedPush } from "@/lib/unsavedChanges";
 import { hasPermission } from "@/utils/permissions";
 import { useThemeMode } from "@/theme/ThemeProvider";
@@ -34,6 +35,7 @@ export default function SideBar({ open, permissions = [], onNavigate }: Props) {
   const params = useParams();
   const pathname = usePathname();
   const { isDark } = useThemeMode();
+  const course = useAppState().course as { name?: string; semester?: string } | null;
   const courseId = params?.courseId as string | undefined;
 
   if (!courseId) return null;
@@ -119,6 +121,14 @@ export default function SideBar({ open, permissions = [], onNavigate }: Props) {
           Todos los cursos
         </Typography>
       </Box>
+
+      {/* Which course the rest of the menu is about */}
+      {course?.name && (
+        <Box sx={{ px: "20px", pt: "12px", pb: "10px", mb: "4px", borderTop: `1px solid ${t.border}`, overflowWrap: "anywhere" }}>
+          <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, lineHeight: 1.3 }}>{course.name}</Typography>
+          {course.semester && <Typography sx={{ fontSize: "12px", color: t.textMuted, mt: "2px" }}>{course.semester}</Typography>}
+        </Box>
+      )}
 
       {/* Nav items */}
       {navItems.map((item) => {

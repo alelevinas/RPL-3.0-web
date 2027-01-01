@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { Box, Typography, CircularProgress } from "@mui/material";
-import { useParams } from "next/navigation";
+import NextLink from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
 import { useAppState } from "@/lib/state";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { lightTokens, darkTokens } from "@/theme/tokens";
@@ -354,7 +355,7 @@ function CalendarioTab({ courseId, onDay, t }: { courseId: number; onDay: (date:
 
       {topStudents.length > 0 && (
         <Box sx={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: "12px", padding: "20px" }}>
-          <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, mb: "14px" }}>Top alumnos por entregas</Typography>
+          <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, mb: "14px" }}>Alumnos con más entregas</Typography>
           {topStudents.map((s) => (
             <Box key={s.id} sx={{ display: "flex", alignItems: "center", gap: "10px", mb: "10px" }}>
               <Typography sx={{ fontSize: "12px", color: t.textMuted, width: 120, flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -461,7 +462,13 @@ function InsightsTab({ courseId, t }: { courseId: number; t: typeof lightTokens 
             <Typography sx={{ fontSize: "13px", color: t.green }}>¡Sin alumnos en riesgo!</Typography>
           )}
           {atRisk.map((s) => (
-            <Box key={s.id} sx={{ display: "flex", alignItems: "center", gap: "10px", mb: "8px" }}>
+            <Box
+              key={s.id} component={NextLink} href={`/courses/${courseId}/students/${s.id}`} title="Ver sus entregas"
+              sx={{
+                display: "flex", alignItems: "center", gap: "10px", padding: "4px 8px", margin: "0 -8px 2px", borderRadius: "7px",
+                textDecoration: "none", "&:hover": { background: t.surface2 },
+              }}
+            >
               <RplAvatar name={s.name} surname={s.surname} size={28} />
               <Box sx={{ flex: 1 }}>
                 <Typography sx={{ fontSize: "13px", fontWeight: 600, color: t.text }}>{s.name} {s.surname}</Typography>
@@ -478,7 +485,8 @@ function InsightsTab({ courseId, t }: { courseId: number; t: typeof lightTokens 
 
 // ─── Teacher tab bar ──────────────────────────────────────────────────────────
 
-type TeacherTab = "ranking" | "entregas" | "calendario" | "insights";
+const TEACHER_TABS = ["ranking", "entregas", "calendario", "insights"] as const;
+type TeacherTab = (typeof TEACHER_TABS)[number];
 
 function TeacherTabBar({ active, onChange, t }: { active: TeacherTab; onChange: (t: TeacherTab) => void; t: typeof lightTokens }) {
   const tabs: { key: TeacherTab; label: string; badge?: string }[] = [
@@ -527,7 +535,10 @@ function TeacherTabBar({ active, onChange, t }: { active: TeacherTab; onChange: 
 // ─── Teacher Dashboard ────────────────────────────────────────────────────────
 
 function TeacherDashboard({ courseId, currentUserId, t }: { courseId: number; currentUserId?: number; t: typeof lightTokens }) {
-  const [tab, setTab] = useState<TeacherTab>("ranking");
+  // In the address, so that coming back from a student's page opens the same tab.
+  const asked = useSearchParams().get("tab");
+  const tab = TEACHER_TABS.find((name) => name === asked) ?? "ranking";
+  const setTab = (next: TeacherTab) => window.history.replaceState(null, "", `?tab=${next}`);
   const [day, setDay] = useState("");
   return (
     <Box>

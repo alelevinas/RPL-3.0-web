@@ -15,6 +15,7 @@ import * as submissionsService from "@/services/submissionsService";
 import MultipleTabsEditor from "@/components/MultipleTabsEditor";
 import SubmissionDetail, { StatusChip } from "@/components/SubmissionDetail";
 import CustomSnackbar from "@/components/CustomSnackbar";
+import Select from "@/components/Select";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { markdownSx } from "@/theme/markdown";
@@ -454,8 +455,7 @@ export default function SolveActivityPage() {
           <Box sx={{ width: "1px", height: "18px", background: t.border, flexShrink: 0 }} />
 
           {siblings.length > 1 ? (
-            <Box
-              component="select"
+            <Select
               aria-label="Cambiar de actividad"
               title="Actividades de esta categoría"
               value={activityId}
@@ -463,7 +463,7 @@ export default function SolveActivityPage() {
               sx={{ fontSize: "14px", fontWeight: 700, color: t.text, background: t.surface, border: `1px solid ${t.border}`, borderRadius: "7px", padding: "5px 8px", fontFamily: "inherit", cursor: "pointer", maxWidth: 280, minWidth: 0, textOverflow: "ellipsis" }}
             >
               {siblings.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </Box>
+            </Select>
           ) : (
             <Typography sx={{ fontSize: "14px", fontWeight: 700, color: t.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 280 }}>
               {activity.name}

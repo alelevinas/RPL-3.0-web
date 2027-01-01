@@ -14,6 +14,9 @@ vi.mock("@/theme/ThemeProvider", () => ({
   useThemeMode: () => ({ isDark: false, toggle: vi.fn() }),
 }));
 
+const setState = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/state", () => ({ useAppState: () => ({ set: setState }) }));
+
 vi.mock("@/services/coursesService", () => ({
   get: vi.fn(),
   edit: vi.fn(),
@@ -56,6 +59,15 @@ async function renderPage() {
 }
 
 describe("EditCoursePage", () => {
+  it("changes the name in the course menu when it is saved", async () => {
+    const user = await renderPage();
+    const name = screen.getByLabelText(/^nombre/i);
+    await user.clear(name);
+    await user.type(name, "Algoritmos II");
+    await user.click(screen.getByRole("button", { name: /guardar/i }));
+    await waitFor(() => expect(setState).toHaveBeenCalledWith("course", expect.objectContaining({ name: "Algoritmos II" })));
+  });
+
   it("sends every field the API requires, not only the edited ones", async () => {
     const user = await renderPage();
     await user.clear(screen.getByLabelText(/^nombre/i));
